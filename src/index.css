@@ -1,0 +1,131 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', sans-serif;
+
+  /* JagoAI brand — blue robot gradient */
+  --color-jago-50: #eef4ff;
+  --color-jago-100: #dae6ff;
+  --color-jago-200: #bdd2ff;
+  --color-jago-300: #90b4ff;
+  --color-jago-400: #5b8bd0;
+  --color-jago-500: #3b6fb5;
+  --color-jago-600: #2f5bb7;
+  --color-jago-700: #2a4a96;
+  --color-jago-800: #253d78;
+  --color-jago-900: #1e2f5c;
+  --color-jago-950: #131e3d;
+
+  /* Accent — support / donation gold */
+  --color-sawer-50: #fff8e6;
+  --color-sawer-100: #ffefc2;
+  --color-sawer-200: #ffe08a;
+  --color-sawer-300: #ffcb47;
+  --color-sawer-400: #ffb81c;
+  --color-sawer-500: #f59e0b;
+  --color-sawer-600: #d97706;
+
+  /* Live indicator */
+  --color-live: #ef4444;
+
+  --shadow-soft: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px -6px rgb(16 24 40 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(16 24 40 / 0.04), 0 16px 40px -12px rgb(16 24 40 / 0.16);
+
+  --animate-marquee: marquee 28s linear infinite;
+  --animate-float-in: float-in 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pulse-ring: pulse-ring 2s ease-out infinite;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes float-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(239 68 68 / 0.55); }
+  70% { box-shadow: 0 0 0 8px rgb(239 68 68 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(239 68 68 / 0); }
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 font-sans;
+  }
+
+  ::selection {
+    @apply bg-jago-200 text-jago-950;
+  }
+
+  .scroll-slim {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 0.5) transparent;
+  }
+  .scroll-slim::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scroll-slim::-webkit-scrollbar-thumb {
+    background: rgb(148 163 184 / 0.45);
+    border-radius: 999px;
+  }
+  .scroll-slim::-webkit-scrollbar-track { background: transparent; }
+}
+
+@utility card {
+  @apply rounded-2xl border border-slate-200/80 bg-white shadow-soft;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5
+         text-sm font-semibold transition-all duration-150 select-none
+         disabled:cursor-not-allowed disabled:opacity-50
+         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jago-400 focus-visible:ring-offset-2;
+}
+
+@utility btn-primary {
+  @apply btn bg-jago-600 text-white hover:bg-jago-700 active:scale-[0.985] shadow-sm;
+}
+
+@utility btn-accent {
+  @apply btn bg-sawer-400 text-jago-950 hover:bg-sawer-300 active:scale-[0.985] shadow-sm;
+}
+
+@utility btn-ghost {
+  @apply btn bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300;
+}
+
+@utility btn-soft {
+  @apply btn bg-jago-50 text-jago-700 hover:bg-jago-100;
+}
+
+@utility btn-danger {
+  @apply btn bg-white text-red-600 border border-red-200 hover:bg-red-50;
+}
+
+@utility input {
+  @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm
+         text-slate-900 placeholder:text-slate-400 transition
+         focus:border-jago-400 focus:outline-none focus:ring-4 focus:ring-jago-100;
+}
+
+@utility label {
+  @apply block text-[13px] font-semibold text-slate-700 mb-1.5;
+}
+
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1
+         text-[11px] font-bold uppercase tracking-wide;
+}
+
+/* Overlay pages must be fully transparent for OBS Browser Source */
+body.overlay-mode {
+  background: transparent !important;
+}
