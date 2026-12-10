@@ -4,15 +4,15 @@ import {
   Check,
   X,
   RotateCcw,
-  Play,
   Download,
   Filter,
   Wallet,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
-import { rupiah, timeAgo, dateTime, clockTime } from '../../lib/format'
+import { rupiah, timeAgo, clockTime } from '../../lib/format'
 import Avatar from '../../components/Avatar'
-import StatusBadge, { STATUS_LABELS } from '../../components/StatusBadge'
+import StatusBadge from '../../components/StatusBadge'
+import { STATUS_LABELS } from '../../lib/statuses'
 
 const TABS = [
   { id: 'all', label: 'Semua' },

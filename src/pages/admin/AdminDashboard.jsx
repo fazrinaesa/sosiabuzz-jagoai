@@ -8,7 +8,6 @@ import {
   Users,
   ShieldCheck,
   X,
-  RotateCcw,
   Radio,
   Copy,
   Check,
@@ -58,7 +57,7 @@ function StatCard({ label, value, sub, icon: Icon, trend, tone = 'jago' }) {
 }
 
 export default function AdminDashboard() {
-  const { donations, stats, creator, topSupporters, verify, reject, replay } = useStore()
+  const { donations, stats, creator, topSupporters, verify, reject } = useStore()
   const [copied, setCopied] = useState(false)
 
   const reviewQueue = donations.filter((d) => d.status === 'review')

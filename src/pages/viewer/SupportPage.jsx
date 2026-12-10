@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import {
@@ -8,7 +8,6 @@ import {
   Check,
   Copy,
   Clock,
-  ShieldCheck,
   Info,
   QrCode,
   Smartphone,
@@ -59,19 +58,16 @@ export default function SupportPage() {
   const [paid, setPaid] = useState(false)
   const [copied, setCopied] = useState(false)
   const [countdown, setCountdown] = useState('15:00')
+  // Deadline is stamped when the viewer submits the form (an event), never
+  // during render, so the value stays stable across re-renders.
+  const [expiresAt, setExpiresAt] = useState(null)
 
-  const expiresAt = useMemo(
-    () => new Date(Date.now() + 15 * 60_000).toISOString(),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [step],
-  )
-
-  // Countdown on the payment step
+  // Tick the countdown while the payment step is open.
   useEffect(() => {
-    if (step !== 2) return
+    if (!expiresAt) return
     const t = setInterval(() => setCountdown(relativeUntil(expiresAt)), 1000)
     return () => clearInterval(t)
-  }, [step, expiresAt])
+  }, [expiresAt])
 
   const finalAmount = amount
 
@@ -97,6 +93,7 @@ export default function SupportPage() {
       method: method === 'TRANSFER' ? 'Transfer Manual' : 'QRIS',
     })
     setDonation(d)
+    setExpiresAt(new Date(Date.now() + 15 * 60_000).toISOString())
     setStep(2)
   }
 

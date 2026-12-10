@@ -1,3 +1,6 @@
+/* eslint-disable react-refresh/only-export-components --
+   Standard React Context pattern: the provider and its hook belong together.
+   Splitting them would only add indirection. */
 import {
   createContext,
   useContext,
@@ -19,13 +22,10 @@ const CHANNEL_NAME = 'sosiabuzz-jagoai'
 const initialState = {
   creator: CREATOR,
   donations: SEED_DONATIONS,
-  queue: [], // donation ids waiting to be shown on the overlay
-  activeAlert: null, // { donation, startedAt }
   settings: {
     minAmount: 5000,
-    quickAmounts: [5000, 10000, 25000, 50000, 100000, 250000],
     alertDuration: 8,
-    autoApprove: false, // if true, "review" goes straight to verified
+    autoApprove: false, // skip manual verification (needs a working webhook)
     soundEnabled: true,
     profanityFilter: true,
     overlayTheme: 'neon',
@@ -34,97 +34,49 @@ const initialState = {
   },
 }
 
+const withStatus = (donations, id, patch) =>
+  donations.map((d) => (d.id === id ? { ...d, ...patch } : d))
+
 function reducer(state, action) {
   switch (action.type) {
     case 'hydrate':
       return { ...state, ...action.payload }
 
-    case 'createDonation': {
-      // action.payload carries the id minted by the API layer — do not re-mint,
-      // otherwise the caller's reference points at a donation that doesn't exist.
-      const donation = {
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-        paidAt: null,
-        shownAt: null,
-        method: 'QRIS',
-        isAnonymous: false,
-        ...action.payload,
-      }
-      return { ...state, donations: [donation, ...state.donations] }
-    }
+    // payload carries the id minted by the API layer — never re-mint it here,
+    // or the caller's reference points at a donation that doesn't exist.
+    case 'createDonation':
+      return { ...state, donations: [action.payload, ...state.donations] }
 
-    case 'claimPaid': {
-      const donations = state.donations.map((d) =>
-        d.id === action.id
-          ? {
-              ...d,
-              status: state.settings.autoApprove ? 'verified' : 'review',
-              paidAt: new Date().toISOString(),
-            }
-          : d,
-      )
-      const target = donations.find((d) => d.id === action.id)
-      const shouldQueue = state.settings.autoApprove && target
+    case 'claimPaid':
       return {
         ...state,
-        donations,
-        queue: shouldQueue ? [...state.queue, action.id] : state.queue,
+        donations: withStatus(state.donations, action.id, {
+          status: state.settings.autoApprove ? 'verified' : 'review',
+          paidAt: new Date().toISOString(),
+        }),
       }
-    }
 
-    case 'verify': {
-      const donations = state.donations.map((d) =>
-        d.id === action.id
-          ? { ...d, status: 'verified', paidAt: d.paidAt ?? new Date().toISOString() }
-          : d,
-      )
-      return { ...state, donations, queue: [...state.queue, action.id] }
-    }
+    case 'verify':
+      return {
+        ...state,
+        donations: state.donations.map((d) =>
+          d.id === action.id
+            ? { ...d, status: 'verified', paidAt: d.paidAt ?? new Date().toISOString() }
+            : d,
+        ),
+      }
 
     case 'reject':
-      return {
-        ...state,
-        donations: state.donations.map((d) =>
-          d.id === action.id ? { ...d, status: 'rejected' } : d,
-        ),
-        queue: state.queue.filter((id) => id !== action.id),
-      }
+      return { ...state, donations: withStatus(state.donations, action.id, { status: 'rejected' }) }
 
     case 'expire':
-      return {
-        ...state,
-        donations: state.donations.map((d) =>
-          d.id === action.id ? { ...d, status: 'expired' } : d,
-        ),
-      }
-
-    case 'dequeue':
-      return {
-        ...state,
-        queue: state.queue.filter((id) => id !== action.id),
-        activeAlert: { donationId: action.id, startedAt: Date.now() },
-      }
-
-    case 'clearAlert':
-      return { ...state, activeAlert: null }
-
-    case 'markShown':
-      return {
-        ...state,
-        donations: state.donations.map((d) =>
-          d.id === action.id ? { ...d, shownAt: new Date().toISOString() } : d,
-        ),
-      }
-
-    case 'replay':
-      return { ...state, queue: [...state.queue, action.id] }
+      return { ...state, donations: withStatus(state.donations, action.id, { status: 'expired' }) }
 
     case 'updateSettings':
       return { ...state, settings: { ...state.settings, ...action.payload } }
 
     case 'reset':
-      return { ...initialState }
+      return initialState
 
     default:
       return state
@@ -137,13 +89,12 @@ function reducer(state, action) {
 
 const loadState = () => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return initialState
-    const parsed = JSON.parse(raw)
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    if (!parsed) return initialState
     return {
       ...initialState,
       ...parsed,
-      settings: { ...initialState.settings, ...(parsed.settings || {}) },
+      settings: { ...initialState.settings, ...parsed.settings },
     }
   } catch {
     return initialState
@@ -161,27 +112,19 @@ export function StoreProvider({ children }) {
   const channelRef = useRef(null)
   const lastWrittenRef = useRef(null)
 
-  // BroadcastChannel: lets the OBS overlay (separate tab/window) react
-  // instantly when the moderator verifies a donation.
+  // Outbound channel to the OBS overlay (separate tab / Browser Source).
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return
     const ch = new BroadcastChannel(CHANNEL_NAME)
     channelRef.current = ch
-    ch.onmessage = (e) => {
-      const msg = e.data
-      if (msg?.type === 'alert') {
-        dispatch({ type: 'dequeue', id: msg.donation.id })
-      }
-    }
     return () => ch.close()
   }, [])
 
-  // Persist. Guarded against the cross-tab ping-pong: if the serialized value
-  // is the one we just received from another tab, do not write it back.
+  // Persist, guarded against the cross-tab ping-pong: if this exact serialized
+  // value just arrived from another tab, don't write it back.
   useEffect(() => {
     try {
-      const { activeAlert, ...persistable } = state
-      const serialized = JSON.stringify(persistable)
+      const serialized = JSON.stringify(state)
       if (lastWrittenRef.current === serialized) return
       lastWrittenRef.current = serialized
       localStorage.setItem(STORAGE_KEY, serialized)
@@ -190,17 +133,15 @@ export function StoreProvider({ children }) {
     }
   }, [state])
 
-  // Cross-tab hydration: when another tab writes, mirror it here.
+  // Cross-tab hydration.
   useEffect(() => {
     const onStorage = (e) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return
       try {
-        const parsed = JSON.parse(e.newValue)
-        // Mark as already-persisted so the write-back effect stays silent.
         lastWrittenRef.current = e.newValue
-        dispatch({ type: 'hydrate', payload: parsed })
+        dispatch({ type: 'hydrate', payload: JSON.parse(e.newValue) })
       } catch {
-        /* ignore */
+        /* ignore malformed payloads */
       }
     }
     window.addEventListener('storage', onStorage)
@@ -208,18 +149,17 @@ export function StoreProvider({ children }) {
   }, [])
 
   const api = useMemo(() => {
-    const broadcast = (donation) => {
+    const broadcast = (donation) =>
       channelRef.current?.postMessage({ type: 'alert', donation })
-    }
+
+    const find = (id) => state.donations.find((d) => d.id === id)
 
     return {
-      state,
-      dispatch,
       creator: state.creator,
       donations: state.donations,
       settings: state.settings,
 
-      // --- viewer actions
+      // --- viewer
       createDonation: (payload) => {
         const donation = {
           id: uid('don'),
@@ -230,28 +170,23 @@ export function StoreProvider({ children }) {
           method: 'QRIS',
           ...payload,
         }
-        // Dispatch the fully-formed object so the store keeps the same id.
         dispatch({ type: 'createDonation', payload: donation })
         return donation
       },
       claimPaid: (id) => dispatch({ type: 'claimPaid', id }),
 
-      // --- moderator actions
+      // --- moderator
       verify: (id) => {
         dispatch({ type: 'verify', id })
-        const d = state.donations.find((x) => x.id === id)
+        const d = find(id)
         if (d) broadcast({ ...d, status: 'verified' })
       },
       reject: (id) => dispatch({ type: 'reject', id }),
       expire: (id) => dispatch({ type: 'expire', id }),
       replay: (id) => {
-        dispatch({ type: 'replay', id })
-        const d = state.donations.find((x) => x.id === id)
+        const d = find(id)
         if (d) broadcast(d)
       },
-      dequeue: (id) => dispatch({ type: 'dequeue', id }),
-      clearAlert: () => dispatch({ type: 'clearAlert' }),
-      markShown: (id) => dispatch({ type: 'markShown', id }),
       updateSettings: (payload) => dispatch({ type: 'updateSettings', payload }),
       reset: () => dispatch({ type: 'reset' }),
 
@@ -281,16 +216,14 @@ function deriveStats(donations) {
 
   const today = verified.filter((d) => new Date(d.paidAt ?? d.createdAt) >= startOfToday)
   const total = verified.reduce((s, d) => s + d.amount, 0)
-  const avg = verified.length ? Math.round(total / verified.length) : 0
-  const largest = verified.reduce((m, d) => Math.max(m, d.amount), 0)
 
   return {
     total,
     count: verified.length,
     todayTotal: today.reduce((s, d) => s + d.amount, 0),
     todayCount: today.length,
-    avg,
-    largest,
+    avg: verified.length ? Math.round(total / verified.length) : 0,
+    largest: verified.reduce((m, d) => Math.max(m, d.amount), 0),
     pendingCount: donations.filter((d) => d.status === 'review').length,
     awaitingCount: donations.filter((d) => d.status === 'pending').length,
     rejectedCount: donations.filter((d) => d.status === 'rejected').length,
@@ -304,7 +237,7 @@ function deriveTopSupporters(donations) {
     .filter((d) => d.status === 'verified')
     .forEach((d) => {
       const key = d.isAnonymous ? 'Anonim' : d.name
-      const prev = map.get(key) || { name: key, total: 0, count: 0, isAnonymous: d.isAnonymous }
+      const prev = map.get(key) ?? { name: key, total: 0, count: 0, isAnonymous: d.isAnonymous }
       map.set(key, { ...prev, total: prev.total + d.amount, count: prev.count + 1 })
     })
   return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 5)

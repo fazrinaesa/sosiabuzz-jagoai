@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom'
 import {
   Heart,
   MonitorPlay,
-  Zap,
   ShieldCheck,
   QrCode,
   ArrowRight,
