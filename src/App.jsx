@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
 import { Routes, Route, Navigate, useParams } from 'react-router-dom'
-import { StoreProvider, useStore } from './store/StoreContext'
+import { StoreProvider } from './store/StoreContext'
 import CreatorLayout from './layouts/CreatorLayout'
+import RoleSwitcher from './components/RoleSwitcher'
 import LandingPage from './pages/LandingPage'
+import StartPage from './pages/StartPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminDonations from './pages/admin/AdminDonations'
 import AdminSupporters from './pages/admin/AdminSupporters'
@@ -34,30 +36,19 @@ function ScrollToTop() {
   return null
 }
 
-/** Simple demo auth gate — swap for real session later. */
-function RequireAuth({ children }) {
-  const { creator } = useStore()
-  // Prototype: always allow, but keeps the shape of a real guard.
-  if (!creator) return <Navigate to="/" replace />
-  return children
-}
-
 export default function App() {
   return (
     <StoreProvider>
       <ScrollToTop />
       <Routes>
+        {/* Marketing landing */}
         <Route path="/" element={<LandingPage />} />
 
+        {/* Single entry point — pick a role */}
+        <Route path="/start" element={<StartPage />} />
+
         {/* Creator console */}
-        <Route
-          path="/admin"
-          element={
-            <RequireAuth>
-              <CreatorLayout />
-            </RequireAuth>
-          }
-        >
+        <Route path="/admin" element={<CreatorLayout />}>
           <Route index element={<AdminDashboard />} />
           <Route path="donasi" element={<AdminDonations />} />
           <Route path="pendukung" element={<AdminSupporters />} />
@@ -73,8 +64,9 @@ export default function App() {
         {/* OBS Browser Source */}
         <Route path="/overlay/:handle" element={<OverlayRoute />} />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/start" replace />} />
       </Routes>
+      <RoleSwitcher />
     </StoreProvider>
   )
 }

@@ -87,8 +87,8 @@ export default function LandingPage() {
             >
               Halaman publik
             </Link>
-            <Link to="/admin" className="btn-primary !py-2 !text-[13px]">
-              Masuk console
+            <Link to="/start" className="btn-primary !py-2 !text-[13px]">
+              Masuk aplikasi
             </Link>
           </div>
         </div>
@@ -119,16 +119,16 @@ export default function LandingPage() {
 
           <div className="mt-7 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
             <Link
-              to={`/${creator.handle}/tribe`}
+              to="/start"
               className="btn-accent w-full !rounded-full !px-6 !py-3.5 !text-[15px] sm:w-auto"
             >
-              <Heart className="h-[18px] w-[18px]" /> Coba halaman donasi
+              <Heart className="h-[18px] w-[18px]" /> Coba aplikasinya
             </Link>
             <Link
-              to="/admin"
+              to="/start"
               className="btn-ghost w-full !rounded-full !px-6 !py-3.5 !text-[15px] sm:w-auto"
             >
-              Buka dashboard kreator <ArrowRight className="h-4 w-4" />
+              Lihat semua peran <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
@@ -355,10 +355,10 @@ export default function LandingPage() {
           </p>
           <div className="mt-6 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
             <Link
-              to="/admin"
+              to="/start"
               className="btn-primary w-full !rounded-full !px-6 !py-3.5 !text-[15px] sm:w-auto"
             >
-              <Wallet className="h-4 w-4" /> Buka dashboard
+              <Wallet className="h-4 w-4" /> Masuk aplikasi
             </Link>
             <Link
               to={`/${creator.handle}/tribe`}

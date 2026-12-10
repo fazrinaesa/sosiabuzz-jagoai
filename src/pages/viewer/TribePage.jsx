@@ -14,6 +14,7 @@ import {
   Coffee,
   Sparkles,
   ShieldCheck,
+  Zap,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { QUICK_AMOUNTS } from '../../lib/mockData'
