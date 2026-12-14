@@ -12,7 +12,7 @@
  */
 
 import { createServer } from 'node:http'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -22,6 +22,7 @@ const PORT = Number(process.env.MOCK_PORT ?? 4000)
 const JAGOAI_PAY_URL = process.env.JAGOAI_PAY_URL ?? 'https://pay.jagoai.dev'
 const JAGOAI_PAY_KEY = process.env.JAGOAI_PAY_KEY ?? ''
 const LIVE = Boolean(JAGOAI_PAY_KEY)
+const WEBHOOK_SECRET = process.env.JAGOAI_PAY_WEBHOOK_SECRET ?? ''
 
 /** @type {Map<string, {payId:string, orderId:string, amount:number, status:string, createdAt:number, expiresAt:number, meta:object, demo:boolean}>} */
 const charges = new Map()
@@ -47,6 +48,7 @@ const json = (res, code, body) => {
 const fail = (res, code, errorCode, message) =>
   json(res, code, { error: { code: errorCode, message } })
 
+/** Mengembalikan { raw, data }. HMAC wajib dihitung dari `raw` mentah. */
 const readBody = (req) =>
   new Promise((resolve, reject) => {
     let raw = ''
@@ -56,7 +58,7 @@ const readBody = (req) =>
     })
     req.on('end', () => {
       try {
-        resolve(raw ? JSON.parse(raw) : {})
+        resolve({ raw, data: raw ? JSON.parse(raw) : {} })
       } catch {
         reject(new Error('invalid_json'))
       }
@@ -71,7 +73,7 @@ const isExpired = (c) => now() > c.expiresAt
 /* ------------------------------------------------------------------ */
 
 async function createDonation(req, res) {
-  const body = await readBody(req)
+  const { data: body } = await readBody(req)
   const { orderId, amount, name, email, message, creatorHandle, returnUrl } = body ?? {}
 
   if (!orderId || typeof orderId !== 'string') {
@@ -210,9 +212,18 @@ async function fireWebhook(c) {
     attempt: 0,
     data: { payId: c.payId, status: 'PAID', amount: c.amount, metadata: c.meta },
   })
+
+  // Tanda tangan asli, supaya penerima benar-benar menguji jalur verifikasi.
+  const t = Math.floor(Date.now() / 1000)
+  const signature = createHmac('sha256', WEBHOOK_SECRET).update(`${t}.${body}`).digest('hex')
+
   const res = await fetch(target, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Mock-Signature': 'mock' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-JagoaiPay-Signature': `t=${t},v1=${signature}`,
+      'X-JagoaiPay-Event': 'charge.paid',
+    },
     body,
   })
   console.log(`[webhook] → ${target} : ${res.status}`)
@@ -243,6 +254,89 @@ async function payPage(res, payId) {
 }
 
 /* ------------------------------------------------------------------ */
+/* POST /webhooks/jagoai-pay — penerima charge.paid dari JagoAI Pay    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Verifikasi tanda tangan sesuai docs JagoAI Pay:
+ *   header : X-JagoaiPay-Signature: t=<unix>,v1=<hex>
+ *   rumus  : HMAC-SHA256(secret, `${t}.${rawBody}`)
+ *   batas  : tolak kalau |now - t| > 300 detik
+ *
+ * Wajib memakai body MENTAH — bukan hasil JSON.parse lalu di-stringify ulang,
+ * karena urutan key bisa berubah dan HMAC tidak akan cocok.
+ */
+function verifySignature(raw, header) {
+  if (!WEBHOOK_SECRET) return { ok: false, reason: 'secret_belum_diisi' }
+  if (!header) return { ok: false, reason: 'header_tidak_ada' }
+
+  const parts = Object.fromEntries(
+    header.split(',').map((p) => {
+      const [k, v] = p.split('=')
+      return [k?.trim(), v?.trim()]
+    }),
+  )
+
+  const t = parts.t
+  const v1 = parts.v1
+  if (!t || !v1) return { ok: false, reason: 'format_header_salah' }
+
+  const expected = createHmac('sha256', WEBHOOK_SECRET)
+    .update(`${t}.${raw}`)
+    .digest('hex')
+
+  const a = Buffer.from(expected, 'utf8')
+  const b = Buffer.from(v1, 'utf8')
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return { ok: false, reason: 'signature_tidak_cocok' }
+  }
+
+  const skew = Math.abs(Math.floor(Date.now() / 1000) - Number(t))
+  if (!Number.isFinite(skew) || skew > 300) {
+    return { ok: false, reason: 'timestamp_kedaluwarsa' }
+  }
+
+  return { ok: true }
+}
+
+/** eventId yang sudah diproses — cegah alert dobel saat retry. */
+const seenEvents = new Set()
+
+async function handleWebhook(req, res) {
+  const { raw, data } = await readBody(req)
+  const sig = req.headers['x-jagoaipay-signature']
+
+  const check = verifySignature(raw, sig)
+  if (!check.ok) {
+    console.warn(`[webhook] DITOLAK: ${check.reason}`)
+    return fail(res, 401, 'unauthorized', `Tanda tangan tidak sah (${check.reason})`)
+  }
+
+  if (seenEvents.has(data.eventId)) {
+    console.log(`[webhook] duplikat ${data.eventId} — diabaikan`)
+    return json(res, 200, { ok: true, duplicate: true })
+  }
+  seenEvents.add(data.eventId)
+
+  const { event, data: payload } = data
+  console.log(`[webhook] ${event} payId=${payload?.payId} status=${payload?.status}`)
+
+  if (event === 'charge.paid') {
+    const c = charges.get(payload.payId)
+    if (c) {
+      c.status = 'PAID'
+      c.paidAt = data.occurredAt ?? new Date().toISOString()
+      console.log(`[webhook] ✓ ${payload.payId} ditandai PAID`)
+    } else {
+      console.warn(`[webhook] payId ${payload.payId} tidak dikenal`)
+    }
+  }
+
+  // Balas cepat (< 8 detik) supaya JagoAI Pay tidak menganggap gagal.
+  return json(res, 200, { ok: true })
+}
+
+/* ------------------------------------------------------------------ */
 /* Router                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -255,6 +349,10 @@ const server = createServer(async (req, res) => {
   }
 
   try {
+    if (req.method === 'POST' && pathname === '/webhooks/jagoai-pay') {
+      return await handleWebhook(req, res)
+    }
+
     if (req.method === 'POST' && pathname === '/donations') return await createDonation(req, res)
 
     const m = pathname.match(/^\/donations\/([^/]+)(\/pay)?$/)

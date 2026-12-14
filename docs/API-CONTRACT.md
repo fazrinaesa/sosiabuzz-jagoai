@@ -197,16 +197,48 @@ Karena itu **idempotensi wajib** — jangan sampai alert dobel.
 
 ---
 
-## 5. Status frontend
+## 5. Status frontend & backend
 
 | Bagian | Status |
 |---|---|
 | Form donasi (email, legal, 18+) | ✅ Selesai |
-| Service layer `payments.js` | ✅ Selesai — tinggal isi `VITE_API_BASE_URL` |
+| Service layer `payments.js` | ✅ Selesai |
 | Redirect ke `checkoutUrl` | ✅ Selesai |
 | Halaman thank-you + polling | ✅ Selesai |
 | Penanganan error | ✅ Selesai |
-| **QR asli** | ⏳ **Menunggu 2 endpoint di atas** |
+| **Backend mock (`server/index.js`)** | ✅ Selesai — `npm run mock` |
+| **Penerima webhook + verifikasi HMAC** | ✅ Selesai — `/webhooks/jagoai-pay` |
+| Idempotensi webhook (`eventId`) | ✅ Selesai |
+| **QR asli (uang sungguhan)** | ⏳ Butuh `JAGOAI_PAY_KEY` |
 
-Setelah backend siap, **tidak ada perubahan kode frontend** — cukup isi
-`VITE_API_BASE_URL` di file `.env`.
+### Mengaktifkan mode LIVE
+
+Isi `.env`:
+
+```bash
+JAGOAI_PAY_KEY=jgp_...              # dari console JagoAI Pay
+JAGOAI_PAY_WEBHOOK_SECRET=whs_...   # secret webhook aplikasi
+```
+
+Lalu `npm run mock`. Backend otomatis beralih dari MOCK ke LIVE dan
+meneruskan permintaan ke `pay.jagoai.dev`.
+
+Daftarkan URL webhook di console JagoAI Pay:
+
+```
+https://<domain-publik-kamu>/webhooks/jagoai-pay
+```
+
+> `localhost` tidak bisa dijangkau JagoAI Pay. Untuk uji lokal, pakai
+> tunnel (cloudflared/ngrok) atau deploy backend lebih dulu.
+
+### Hasil uji lokal (mode MOCK)
+
+| Uji | Hasil |
+|---|---|
+| Signature sah | `200 {"ok":true}` |
+| Signature salah | `401 signature_tidak_cocok` |
+| Timestamp > 5 menit | `401 timestamp_kedaluwarsa` |
+| Tanpa header | `401 header_tidak_ada` |
+| Webhook mengubah status | `PENDING → PAID` ✅ |
+| eventId duplikat | `200 {"duplicate":true}` ✅ |
