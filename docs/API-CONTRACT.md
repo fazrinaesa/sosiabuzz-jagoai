@@ -209,7 +209,28 @@ Karena itu **idempotensi wajib** — jangan sampai alert dobel.
 | **Backend mock (`server/index.js`)** | ✅ Selesai — `npm run mock` |
 | **Penerima webhook + verifikasi HMAC** | ✅ Selesai — `/webhooks/jagoai-pay` |
 | Idempotensi webhook (`eventId`) | ✅ Selesai |
+| **Fallback transfer manual** | ✅ Selesai — `POST /donations` + `channel: "manual"` |
 | **QR asli (uang sungguhan)** | ⏳ Butuh `JAGOAI_PAY_KEY` |
+
+### Jalur cadangan: transfer manual
+
+Dipakai saat QRIS membalas `503 gateway_off` / `gateway_down`.
+
+```
+POST /donations  { ..., "channel": "manual" }
+→ { payId: "man_...", payableAmount: 10326, manualCode: "326",
+    bank: { name: "BRI", number: "...", holder: "JagoAI" } }
+
+POST /donations/:payId/proof      ← penonton klik "Saya sudah transfer"
+→ { status: "REVIEW" }            ← BUKAN PAID; moderator tetap memverifikasi
+```
+
+**Kode unik 3 digit** ditempel ke nominal (`Rp10.000` → `Rp10.326`) supaya
+moderator bisa mencocokkan mutasi masuk tanpa menebak. Tanpa ini, dua orang
+yang sama-sama transfer Rp10.000 tidak bisa dibedakan.
+
+Untuk menguji jalur ini tanpa mematikan gateway sungguhan, set
+`FORCE_GATEWAY_DOWN=1` di `.env` — server akan membalas `503 gateway_off`.
 
 ### Mengaktifkan mode LIVE
 

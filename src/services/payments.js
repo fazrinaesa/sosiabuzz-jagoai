@@ -39,23 +39,30 @@ export const isFinalStatus = (s) =>
 /* ------------------------------------------------------------------ */
 
 export class PaymentError extends Error {
-  constructor(code, message, { retryable = true } = {}) {
+  constructor(code, message, { retryable = true, fallback = false } = {}) {
     super(message)
     this.name = 'PaymentError'
     this.code = code
     this.retryable = retryable
+    /** true = QRIS mati, tawarkan transfer manual. */
+    this.fallback = fallback
   }
 }
 
 const FRIENDLY = {
-  gateway_off: 'Pembayaran sedang tidak tersedia. Coba lagi beberapa saat lagi.',
-  gateway_down: 'Layanan pembayaran sedang gangguan. Coba lagi sebentar.',
+  gateway_off: 'Pembayaran QRIS sedang tidak tersedia. Kamu bisa pakai transfer manual.',
+  gateway_down: 'Layanan pembayaran sedang gangguan. Kamu bisa pakai transfer manual.',
   channel_unavailable: 'Metode pembayaran tidak tersedia untuk kreator ini.',
   validation: 'Data donasi belum lengkap atau tidak valid.',
   unauthorized: 'Konfigurasi pembayaran bermasalah. Hubungi kreator.',
   network: 'Koneksi terputus. Periksa internetmu lalu coba lagi.',
   not_found: 'Data pembayaran tidak ditemukan.',
 }
+
+/** Kode error yang berarti: QRIS mati, tapi transfer manual masih bisa. */
+export const FALLBACK_CODES = new Set(['gateway_off', 'gateway_down', 'channel_unavailable'])
+
+export const isFallbackCode = (code) => FALLBACK_CODES.has(code)
 
 /* ------------------------------------------------------------------ */
 /* Buat tagihan                                                        */
@@ -91,9 +98,55 @@ export async function createCharge(p) {
     const code = body?.error?.code ?? body?.code ?? 'validation'
     throw new PaymentError(code, FRIENDLY[code] ?? FRIENDLY.validation, {
       retryable: code !== 'unauthorized',
+      // Ditandai supaya UI tahu harus menawarkan transfer manual.
+      fallback: isFallbackCode(code),
     })
   }
 
+  return res.json()
+}
+
+/**
+ * Buat tagihan transfer manual — jalur cadangan saat QRIS mati.
+ * Nominalnya sudah termasuk kode unik 3 digit dari backend.
+ */
+export async function createManualCharge(p) {
+  if (isDemoMode) return demoCharge(p)
+
+  let res
+  try {
+    res = await fetch(`${API}/donations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...p, channel: 'manual' }),
+    })
+  } catch {
+    throw new PaymentError('network', FRIENDLY.network)
+  }
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    const code = body?.error?.code ?? 'validation'
+    throw new PaymentError(code, FRIENDLY[code] ?? FRIENDLY.validation)
+  }
+
+  return res.json()
+}
+
+/** Penonton mengaku sudah transfer → status jadi REVIEW untuk moderator. */
+export async function submitTransferProof(payId) {
+  if (isDemoMode) return { payId, status: STATUS.REVIEW }
+
+  let res
+  try {
+    res = await fetch(`${API}/donations/${encodeURIComponent(payId)}/proof`, {
+      method: 'POST',
+    })
+  } catch {
+    throw new PaymentError('network', FRIENDLY.network)
+  }
+
+  if (!res.ok) throw new PaymentError('not_found', FRIENDLY.not_found, { retryable: false })
   return res.json()
 }
 

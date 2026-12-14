@@ -69,12 +69,54 @@ const readBody = (req) =>
 const isExpired = (c) => now() > c.expiresAt
 
 /* ------------------------------------------------------------------ */
+/* Transfer manual — jalur cadangan                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Kode unik 3 digit ditempel ke nominal supaya moderator bisa mencocokkan
+ * mutasi masuk dengan donasi tertentu tanpa menebak. Tanpa ini, dua orang
+ * yang sama-sama transfer Rp10.000 tidak bisa dibedakan.
+ */
+function uniqueCode() {
+  const used = new Set(
+    [...charges.values()].filter((c) => c.manualCode).map((c) => c.manualCode),
+  )
+  for (let i = 0; i < 200; i += 1) {
+    const n = String(Math.floor(Math.random() * 900) + 100)
+    if (!used.has(n)) return n
+  }
+  return String(Math.floor(Math.random() * 900) + 100)
+}
+
+function makeManualCharge({ orderId, amount, name, email, message, returnUrl }) {
+  const payId = id('man')
+  const code = uniqueCode()
+  return {
+    payId,
+    orderId,
+    amount,
+    // Nominal yang benar-benar harus ditransfer: 10.000 → 10.037
+    payableAmount: amount + Number(code),
+    manualCode: code,
+    channel: 'manual',
+    status: 'PENDING',
+    createdAt: now(),
+    // Transfer manual butuh waktu — beri 24 jam, bukan 15 menit.
+    expiresAt: now() + 24 * 60 * 60_000,
+    meta: { name, email, message },
+    checkoutUrl: `http://localhost:${PORT}/pay/${payId}`,
+    returnUrl: (returnUrl ?? '').replace('PAYID', payId),
+    demo: true,
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* POST /donations                                                     */
 /* ------------------------------------------------------------------ */
 
 async function createDonation(req, res) {
   const { data: body } = await readBody(req)
-  const { orderId, amount, name, email, message, creatorHandle, returnUrl } = body ?? {}
+  const { orderId, amount, name, email, message, creatorHandle, returnUrl, channel } = body ?? {}
 
   if (!orderId || typeof orderId !== 'string') {
     return fail(res, 400, 'validation', 'orderId wajib diisi')
@@ -91,6 +133,21 @@ async function createDonation(req, res) {
     if (c.orderId === orderId) {
       return json(res, 200, publicCharge(c))
     }
+  }
+
+  // Jalur cadangan: transfer manual. Selalu tersedia, tidak bergantung gateway.
+  if (channel === 'manual') {
+    const charge = makeManualCharge({ orderId, amount, name, email, message, returnUrl })
+    charges.set(charge.payId, charge)
+    console.log(`[MANUAL] ${orderId} → ${charge.payId} (kode ${charge.manualCode})`)
+    return json(res, 201, publicCharge(charge))
+  }
+
+  // Saklar uji: paksa QRIS gagal untuk memverifikasi jalur fallback manual.
+  // Berlaku di kedua mode supaya jalur ini bisa diuji tanpa kunci API.
+  if (process.env.FORCE_GATEWAY_DOWN === '1') {
+    console.warn('[gateway] FORCE_GATEWAY_DOWN aktif — mensimulasikan gateway mati')
+    return fail(res, 503, 'gateway_off', 'Gateway sedang offline (simulasi)')
   }
 
   if (LIVE) {
@@ -113,7 +170,13 @@ async function createDonation(req, res) {
     if (!upstream.ok) {
       const code = data?.error?.code ?? 'gateway_down'
       console.error('[LIVE] JagoAI Pay menolak:', code, data?.error?.message)
-      return fail(res, upstream.status === 401 ? 500 : 502, code, data?.error?.message ?? 'Gateway gagal')
+      // 5xx = gateway sendiri bermasalah → penonton boleh dialihkan ke manual.
+      return fail(
+        res,
+        upstream.status >= 500 ? 503 : upstream.status,
+        code,
+        data?.error?.message ?? 'Gateway gagal',
+      )
     }
 
     const charge = {
@@ -158,6 +221,18 @@ const publicCharge = (c) => ({
   amount: c.amount,
   expiresAt: new Date(c.expiresAt).toISOString(),
   demo: c.demo,
+  ...(c.channel === 'manual'
+    ? {
+        channel: 'manual',
+        payableAmount: c.payableAmount,
+        manualCode: c.manualCode,
+        bank: {
+          name: 'BRI',
+          number: '0123-4567-8901-234',
+          holder: 'JagoAI',
+        },
+      }
+    : {}),
 })
 
 /* ------------------------------------------------------------------ */
@@ -173,6 +248,18 @@ function getDonation(res, payId) {
     status: c.status,
     amount: c.amount,
     paidAt: c.paidAt ?? null,
+    ...(c.channel === 'manual'
+      ? {
+          channel: 'manual',
+          payableAmount: c.payableAmount,
+          manualCode: c.manualCode,
+          bank: {
+            name: 'BRI',
+            number: '0123-4567-8901-234',
+            holder: 'JagoAI',
+          },
+        }
+      : {}),
   })
 }
 
@@ -337,6 +424,29 @@ async function handleWebhook(req, res) {
 }
 
 /* ------------------------------------------------------------------ */
+/* POST /donations/:payId/proof — penonton mengaku sudah transfer      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Tidak menandai PAID. Hanya memindahkan ke REVIEW supaya moderator yang
+ * memverifikasi. Alert tetap tidak muncul sampai moderator menekan tombol
+ * verifikasi — sama seperti alur manual pada rancangan awal.
+ */
+function submitProof(res, payId) {
+  const c = charges.get(payId)
+  if (!c) return fail(res, 404, 'not_found', 'Tagihan tidak ditemukan')
+  if (c.channel !== 'manual') {
+    return fail(res, 400, 'validation', 'Tagihan ini bukan transfer manual')
+  }
+  if (c.status === 'PAID') return json(res, 200, { payId, status: c.status })
+
+  c.status = 'REVIEW'
+  c.proofAt = new Date().toISOString()
+  console.log(`[MANUAL] ${c.payId} → REVIEW (menunggu verifikasi moderator)`)
+  return json(res, 200, { payId, status: c.status })
+}
+
+/* ------------------------------------------------------------------ */
 /* Router                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -355,11 +465,12 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/donations') return await createDonation(req, res)
 
-    const m = pathname.match(/^\/donations\/([^/]+)(\/pay)?$/)
+    const m = pathname.match(/^\/donations\/([^/]+)(\/pay|\/proof)?$/)
     if (m) {
-      const [, payId, isPay] = m
-      if (isPay && req.method === 'POST') return simulatePay(res, payId)
-      if (!isPay && req.method === 'GET') return getDonation(res, payId)
+      const [, payId, action] = m
+      if (action === '/pay' && req.method === 'POST') return simulatePay(res, payId)
+      if (action === '/proof' && req.method === 'POST') return submitProof(res, payId)
+      if (!action && req.method === 'GET') return getDonation(res, payId)
     }
 
     const p = pathname.match(/^\/pay\/([^/]+)$/)

@@ -124,6 +124,36 @@ const check = (label, ok, detail = '') => {
   const nf = await call('/donations/pym_tidakada')
   check('payId tak dikenal', nf.status === 404)
 
+  console.log('\n== transfer manual (jalur cadangan) ==')
+  const man = await post('/donations', {
+    orderId: 'verify_manual_' + Date.now(),
+    amount: 10000,
+    name: 'Nisa',
+    email: 'nisa@example.com',
+    channel: 'manual',
+  })
+  check('tagihan manual dibuat', man.status === 201 && !!man.data.payId, man.data.payId)
+  check('kode unik 3 digit', /^\d{3}$/.test(man.data.manualCode ?? ''), man.data.manualCode)
+  check(
+    'nominal = amount + kode',
+    man.data.payableAmount === 10000 + Number(man.data.manualCode),
+    `${man.data.amount} → ${man.data.payableAmount}`,
+  )
+  check('data bank dikirim', man.data.bank?.number != null, man.data.bank?.name)
+
+  const proof = await call(`/donations/${man.data.payId}/proof`, { method: 'POST' })
+  check('konfirmasi transfer → REVIEW', proof.data?.status === 'REVIEW', proof.data?.status)
+
+  const afterProof = await call(`/donations/${man.data.payId}`)
+  check(
+    'TIDAK langsung PAID (menunggu moderator)',
+    afterProof.data.status === 'REVIEW',
+    afterProof.data.status,
+  )
+
+  const proofOnQris = await call(`/donations/${payId}/proof`, { method: 'POST' })
+  check('konfirmasi ditolak untuk tagihan QRIS', proofOnQris.status === 400)
+
   console.log(`\n${'='.repeat(46)}`)
   console.log(`  LULUS: ${pass}   GAGAL: ${fail}`)
   console.log(`${'='.repeat(46)}\n`)

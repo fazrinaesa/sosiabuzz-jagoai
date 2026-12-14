@@ -3,11 +3,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, Lock } from 'lucide-react'
 import { useStore } from '../../../store/StoreContext'
 import { validateDonation } from '../../../lib/donationRules'
-import { createCharge, PaymentError } from '../../../services/payments'
+import { createCharge, createManualCharge, submitTransferProof, PaymentError } from '../../../services/payments'
 import Avatar from '../../../components/Avatar'
 import DonationForm from './DonationForm'
 import SummaryCard from './SummaryCard'
 import StickySubmitBar from './StickySubmitBar'
+import ManualTransferCard from './ManualTransferCard'
 
 const INITIAL = {
   amount: 10_000,
@@ -37,6 +38,8 @@ export default function SupportPage() {
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(null)
+  const [manualCharge, setManualCharge] = useState(null)
+  const [proofing, setProofing] = useState(false)
 
   /** Patch form sekaligus bersihkan error pada field yang disentuh. */
   const set = useCallback((patch) => {
@@ -65,22 +68,24 @@ export default function SupportPage() {
 
     const displayName = form.anonymous ? 'Anonim' : form.name.trim()
     const finalMessage = form.message.trim() || 'Tanpa pesan'
+    const orderId = `don_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+
+    const payload = {
+      orderId,
+      amount: form.amount,
+      name: displayName,
+      email: form.email.trim(),
+      message: finalMessage,
+      isAnonymous: form.anonymous,
+      hideEmail: form.hideEmail,
+      creatorHandle,
+      // Backend mengganti PAYID dengan payId asli saat penonton kembali.
+      returnUrl: `${window.location.origin}/${creatorHandle}/thank-you?payId=PAYID`,
+    }
 
     setSubmitting(true)
     try {
-      const orderId = `don_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
-      const charge = await createCharge({
-        orderId,
-        amount: form.amount,
-        name: displayName,
-        email: form.email.trim(),
-        message: finalMessage,
-        isAnonymous: form.anonymous,
-        hideEmail: form.hideEmail,
-        creatorHandle,
-        // Backend mengganti PAYID dengan payId asli saat penonton kembali.
-        returnUrl: `${window.location.origin}/${creatorHandle}/thank-you?payId=PAYID`,
-      })
+      const charge = await createCharge(payload)
 
       // Ringkasan untuk halaman hasil.
       sessionStorage.setItem(
@@ -104,10 +109,48 @@ export default function SupportPage() {
 
       navigate(`/${creatorHandle}/thank-you?payId=${encodeURIComponent(charge.payId)}&demo=1`)
     } catch (err) {
+      setSubmitting(false)
+
+      // QRIS mati → jangan biarkan penonton buntu. Buat tagihan transfer
+      // manual dengan orderId yang sama (backend idempoten).
+      if (err instanceof PaymentError && err.fallback) {
+        try {
+          const manual = await createManualCharge(payload)
+          setManualCharge(manual)
+          setSubmitError(null)
+          return
+        } catch {
+          // Gagal juga → tampilkan error asli di bawah.
+        }
+      }
+
       setSubmitError(
         err instanceof PaymentError ? err.message : 'Terjadi kesalahan tak terduga. Coba lagi.',
       )
-      setSubmitting(false)
+    }
+  }
+
+  const sendProof = async () => {
+    if (!manualCharge) return
+    setProofing(true)
+    try {
+      await submitTransferProof(manualCharge.payId)
+      sessionStorage.setItem(
+        'sosiabuzz:lastDonation',
+        JSON.stringify({
+          payId: manualCharge.payId,
+          amount: manualCharge.payableAmount,
+          name: form.anonymous ? 'Anonim' : form.name.trim(),
+          message: form.message.trim() || 'Tanpa pesan',
+          manual: true,
+        }),
+      )
+    } catch (err) {
+      setSubmitError(
+        err instanceof PaymentError ? err.message : 'Gagal mengirim konfirmasi. Coba lagi.',
+      )
+    } finally {
+      setProofing(false)
     }
   }
 
@@ -145,13 +188,24 @@ export default function SupportPage() {
         <DonationForm creator={creator} form={form} set={set} errors={errors} />
 
         <div className="mt-4">
-          <SummaryCard amount={form.amount} submitting={submitting} submitError={submitError} />
+          {manualCharge ? (
+            <ManualTransferCard
+              charge={manualCharge}
+              amount={form.amount}
+              onProof={sendProof}
+              submitting={proofing}
+            />
+          ) : (
+            <SummaryCard amount={form.amount} submitting={submitting} submitError={submitError} />
+          )}
         </div>
       </form>
 
       {/* Hanya di layar kecil: tombol bayar selalu dalam jangkauan jempol.
-          onSubmit dipanggil langsung karena bar ini di luar <form>. */}
-      <div className="sm:hidden">
+          onSubmit dipanggil langsung karena bar ini di luar <form>.
+          Disembunyikan saat kartu transfer manual tampil — di sana tidak ada
+          yang perlu di-submit. */}
+      <div className={manualCharge ? 'hidden' : 'sm:hidden'}>
         <StickySubmitBar amount={form.amount} submitting={submitting} onSubmit={submit} />
       </div>
     </div>
