@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     pay_webhook_secret: str = "dev-webhook-secret"
     pay_webhook_tolerance_seconds: int = 300
 
+    # Google OAuth
+    # Kosong = login Google nonaktif. Isi Client ID + Secret untuk mengaktifkan.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_oauth_redirect_url: str = "http://localhost:5173/masuk"
+
     service_fee_rate: float = 0.05
     min_donation_amount: int = 10_000
     min_payout_amount: int = 5_000

@@ -51,6 +51,9 @@ class Creator(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(20), default="active")
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # ID akun Google (sub claim). Null = belum pernah login via Google.
+    google_sub: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    google_picture: Mapped[str | None] = mapped_column(Text, nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

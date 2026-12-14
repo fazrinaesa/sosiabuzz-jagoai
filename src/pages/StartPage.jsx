@@ -25,7 +25,8 @@ const ROLES = [
     accent: 'btn-accent',
   },
   {
-    to: () => '/kreator',
+    // Saat sudah login, langsung ke console; kalau belum, ke halaman auth.
+    to: () => '/masuk',
     icon: LayoutDashboard,
     tone: 'bg-jago-50 text-jago-600 ring-jago-200',
     badge: 'Sisi kreator',

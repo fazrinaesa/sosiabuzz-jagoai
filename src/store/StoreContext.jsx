@@ -314,6 +314,24 @@ export function StoreProvider({ children }) {
     return api.register({ email, password, display_name: displayName })
   }, [])
 
+  const googleLogin = useCallback(
+    async (code) => {
+      setAuthError(null)
+      try {
+        const data = await api.googleLogin(code)
+        setLoggedIn(true)
+        const bal = await loadFromApi()
+        setRemoteBalance(bal)
+        setMode('ready')
+        return data
+      } catch (err) {
+        setAuthError(err.message || 'Gagal masuk dengan Google')
+        throw err
+      }
+    },
+    [loadFromApi],
+  )
+
   const logout = useCallback(async () => {
     await api.logout()
     setLoggedIn(false)
@@ -356,6 +374,7 @@ export function StoreProvider({ children }) {
         error: authError,
         login,
         register,
+        googleLogin,
         logout,
         refresh,
       },
@@ -510,6 +529,7 @@ export function StoreProvider({ children }) {
     authError,
     login,
     register,
+    googleLogin,
     logout,
     refresh,
     remoteBalance,

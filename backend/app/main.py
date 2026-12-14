@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import analytics, auth, balance, creators, donations, supporters, webhooks
+from .api import analytics, auth, balance, creators, donations, google_auth, supporters, webhooks
 from .config import settings
 from .db import init_db
 from .errors import register_error_handlers
@@ -28,7 +28,7 @@ app.add_middleware(
 
 register_error_handlers(app)
 
-for module in (auth, creators, donations, balance, analytics, supporters, webhooks):
+for module in (auth, google_auth, creators, donations, balance, analytics, supporters, webhooks):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 

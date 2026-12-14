@@ -146,6 +146,18 @@ export const api = {
   },
   verifyEmail: () => request('/auth/verify-email', { method: 'POST' }),
 
+  // --- Google OAuth
+  googleConfig: () => request('/auth/google/config', { auth: false }),
+  googleLogin: async (code) => {
+    const { data } = await request('/auth/google', {
+      method: 'POST',
+      body: { code },
+      auth: false,
+    })
+    tokens.set(data.access_token, data.refresh_token)
+    return data
+  },
+
   // --- creator
   me: () => request('/creators/me'),
   updateMe: (body) => request('/creators/me', { method: 'PATCH', body }),
