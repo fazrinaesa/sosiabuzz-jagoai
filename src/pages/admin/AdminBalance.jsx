@@ -277,22 +277,40 @@ export default function AdminBalance() {
 
             <div>
               <label className="label">Rekening tujuan</label>
-              <div className="space-y-2">
-                {payoutAccounts.map((a) => (
-                  <button
-                    key={a.id}
-                    onClick={() => setAccountId(a.id)}
-                    className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition
-                      ${accountId === a.id ? 'border-jago-500 bg-jago-50 ring-2 ring-jago-100' : 'border-slate-200 hover:bg-slate-50'}`}
+              {payoutAccounts.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 px-3.5 py-4 text-center">
+                  <Building2 className="mx-auto h-5 w-5 text-slate-400" />
+                  <p className="mt-1.5 text-[12px] font-bold text-slate-700">
+                    Belum ada rekening
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                    Tambahkan rekening dulu sebelum mencairkan dana.
+                  </p>
+                  <a
+                    href="/admin/pengaturan"
+                    className="btn-soft mt-2.5 !py-1.5 !text-[11.5px]"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[12.5px] font-extrabold text-slate-900">{a.bank}</p>
-                      <p className="text-[11.5px] text-slate-500">{a.number}</p>
-                    </div>
-                    {accountId === a.id && <Check className="h-4 w-4 shrink-0 text-jago-600" />}
-                  </button>
-                ))}
-              </div>
+                    Tambah rekening
+                  </a>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {payoutAccounts.map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() => setAccountId(a.id)}
+                      className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition
+                        ${accountId === a.id ? 'border-jago-500 bg-jago-50 ring-2 ring-jago-100' : 'border-slate-200 hover:bg-slate-50'}`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12.5px] font-extrabold text-slate-900">{a.bank}</p>
+                        <p className="text-[11.5px] text-slate-500">{a.number}</p>
+                      </div>
+                      {accountId === a.id && <Check className="h-4 w-4 shrink-0 text-jago-600" />}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {otpSent ? (

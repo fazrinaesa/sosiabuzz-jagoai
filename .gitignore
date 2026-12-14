@@ -27,6 +27,10 @@ backend/.venv/
 .pytest_cache/
 *.pyc
 
+# Frontend env (lokal, jangan di-commit)
+.env
+.env.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

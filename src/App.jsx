@@ -5,6 +5,7 @@ import CreatorLayout from './layouts/CreatorLayout'
 import RoleSwitcher from './components/RoleSwitcher'
 import LandingPage from './pages/LandingPage'
 import StartPage from './pages/StartPage'
+import LoginPage from './pages/LoginPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminDonations from './pages/admin/AdminDonations'
 import AdminSupporters from './pages/admin/AdminSupporters'
@@ -49,6 +50,7 @@ export default function App() {
 
         {/* Single entry point — pick a role */}
         <Route path="/start" element={<StartPage />} />
+        <Route path="/masuk" element={<LoginPage />} />
 
         {/* Creator console */}
         <Route path="/admin" element={<CreatorLayout />}>

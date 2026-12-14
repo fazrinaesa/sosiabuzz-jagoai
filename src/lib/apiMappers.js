@@ -1,0 +1,102 @@
+/**
+ * Pemetaan bentuk API (snake_case, istilah backend) ke bentuk yang dipakai
+ * komponen (camelCase, istilah UI).
+ *
+ * Dipisah dari StoreContext supaya kalau kontrak backend berubah, hanya file
+ * ini yang perlu disentuh — komponen tetap sama.
+ */
+
+export const mapDonation = (d) => ({
+  id: d.id,
+  name: d.is_anonymous ? 'Anonim' : d.supporter_name,
+  amount: d.amount,
+  netAmount: d.net_amount,
+  message: d.message,
+  status: d.status,
+  isAnonymous: d.is_anonymous,
+  messageVisible: d.message_visible !== false,
+  reply: d.reply_message ?? null,
+  repliedAt: d.replied_at ?? null,
+  method: d.payment_method ?? 'QRIS',
+  createdAt: d.created_at,
+  paidAt: d.paid_at,
+  shownAt: null,
+})
+
+export const mapPayout = (p) => ({
+  id: p.id,
+  amount: p.amount,
+  fee: p.fee,
+  netAmount: p.net_amount,
+  account: p.account ?? '—',
+  status: p.status,
+  createdAt: p.created_at,
+  completedAt: p.completed_at,
+})
+
+export const mapAccount = (a) => ({
+  id: a.id,
+  type: a.account_type,
+  bank: a.bank_code ?? a.account_type,
+  number: a.account_number_masked,
+  holder: a.account_name,
+  verified: a.is_verified,
+  isDefault: a.is_default,
+})
+
+/** Settings backend → state UI. Hanya field yang punya padanan. */
+export const mapSettings = (s) => ({
+  minAmount: s.min_donation_amount,
+  alertDuration: s.alert_duration_seconds,
+  overlayTheme: s.overlay_theme,
+  profanityFilter: s.profanity_filter,
+  bannedWords: s.banned_words ?? [],
+  serviceFeeBorneBy: s.service_fee_borne_by,
+  gatewayFeeBorneBy: s.gateway_fee_borne_by,
+  donateButtonText: s.donate_button_text,
+  showTotalCollected: s.show_total_collected,
+  showTopSupporters: s.show_top_supporters,
+  showMessages: s.show_messages,
+})
+
+/** State UI → payload backend. Hanya field yang dikirim. */
+export const toSettingsPayload = (patch) => {
+  const map = {
+    minAmount: 'min_donation_amount',
+    alertDuration: 'alert_duration_seconds',
+    overlayTheme: 'overlay_theme',
+    profanityFilter: 'profanity_filter',
+    bannedWords: 'banned_words',
+    serviceFeeBorneBy: 'service_fee_borne_by',
+    gatewayFeeBorneBy: 'gateway_fee_borne_by',
+    donateButtonText: 'donate_button_text',
+    showTotalCollected: 'show_total_collected',
+    showTopSupporters: 'show_top_supporters',
+    showMessages: 'show_messages',
+  }
+  return Object.fromEntries(
+    Object.entries(patch)
+      .filter(([k]) => k in map)
+      .map(([k, v]) => [map[k], v]),
+  )
+}
+
+export const mapCreator = (me) => ({
+  handle: me.handle,
+  displayName: me.display_name,
+  bio: me.bio,
+  avatarUrl: me.avatar_url,
+  verified: me.email_verified,
+  settings: mapSettings(me.settings),
+})
+
+/** Statistik diturunkan dari daftar donasi — sama seperti versi lokal. */
+export const mapBalance = (b) => ({
+  gross: b.earned,
+  earned: b.earned,
+  serviceFee: b.service_fee,
+  paidOut: b.total_withdrawn,
+  inFlight: b.in_flight,
+  available: b.available,
+  totalWithdrawn: b.total_withdrawn,
+})

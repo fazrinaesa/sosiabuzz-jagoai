@@ -58,6 +58,7 @@ class LoginResponse(TokenPair):
 class RegisterResponse(BaseModel):
     id: str
     email: str
+    handle: str
     email_verified: bool = False
     message: str
 
@@ -147,6 +148,8 @@ class DonationOut(BaseModel):
     status: str
     is_anonymous: bool
     message_visible: bool
+    reply_message: str | None = None
+    replied_at: datetime | None = None
     payment_method: str | None = None
     paid_at: datetime | None = None
     created_at: datetime

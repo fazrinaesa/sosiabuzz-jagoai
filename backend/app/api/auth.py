@@ -78,6 +78,7 @@ async def register(payload: RegisterRequest, session: SessionDep):
         "data": RegisterResponse(
             id=creator.id,
             email=creator.email,
+            handle=creator.handle,
             email_verified=False,
             message="Cek email Anda untuk verifikasi",
         ).model_dump()

@@ -3,17 +3,36 @@
    Splitting them would only add indirection. */
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
   useReducer,
   useRef,
+  useState,
 } from 'react'
 import { CREATOR, SEED_DONATIONS, SEED_PAYOUTS, PAYOUT_ACCOUNTS, DEFAULT_BANNED_WORDS, SERVICE_FEE_RATE } from '../lib/mockData'
 import { uid, netAmount } from '../lib/format'
+import { api, tokens } from '../lib/api'
+import {
+  mapAccount,
+  mapBalance,
+  mapCreator,
+  mapDonation,
+  mapPayout,
+  mapSettings,
+  toSettingsPayload,
+} from '../lib/apiMappers'
 
 const STORAGE_KEY = 'sosiabuzz-jagoai:v1'
 const CHANNEL_NAME = 'sosiabuzz-jagoai'
+
+/**
+ * Mode API aktif hanya bila VITE_API_URL diisi. Tanpa itu aplikasi berjalan
+ * penuh di localStorage (mode demo) — halaman publik & overlay tetap bisa
+ * dipakai tanpa backend.
+ */
+const API_ENABLED = Boolean(import.meta.env.VITE_API_URL)
 
 /* ------------------------------------------------------------------ */
 /* Reducer                                                             */
@@ -142,7 +161,7 @@ function reducer(state, action) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Persistence                                                         */
+/* Persistence (demo mode)                                             */
 /* ------------------------------------------------------------------ */
 
 const loadState = () => {
@@ -170,6 +189,11 @@ export function StoreProvider({ children }) {
   const channelRef = useRef(null)
   const lastWrittenRef = useRef(null)
 
+  // api mode: 'idle' -> 'loading' -> 'ready' | 'demo' (fallback bila backend mati)
+  const [mode, setMode] = useState(API_ENABLED && tokens.hasSession ? 'loading' : 'demo')
+  const [loggedIn, setLoggedIn] = useState(tokens.hasSession)
+  const [authError, setAuthError] = useState(null)
+
   // Outbound channel to the OBS overlay (separate tab / Browser Source).
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return
@@ -181,6 +205,7 @@ export function StoreProvider({ children }) {
   // Persist, guarded against the cross-tab ping-pong: if this exact serialized
   // value just arrived from another tab, don't write it back.
   useEffect(() => {
+    if (mode !== 'demo') return
     try {
       const serialized = JSON.stringify(state)
       if (lastWrittenRef.current === serialized) return
@@ -189,10 +214,11 @@ export function StoreProvider({ children }) {
     } catch {
       /* quota — ignore in prototype */
     }
-  }, [state])
+  }, [state, mode])
 
-  // Cross-tab hydration.
+  // Cross-tab hydration (demo only).
   useEffect(() => {
+    if (mode !== 'demo') return
     const onStorage = (e) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return
       try {
@@ -204,13 +230,106 @@ export function StoreProvider({ children }) {
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
+  }, [mode])
+
+  /* ---------------- API hydration ---------------- */
+
+  const loadFromApi = useCallback(async () => {
+    const [me, donationsRes, balanceRes, payoutsRes, accountsRes] = await Promise.all([
+      api.me(),
+      api.donations({ per_page: 100 }),
+      api.balance(),
+      api.payouts(),
+      api.payoutAccounts(),
+    ])
+
+    dispatch({
+      type: 'hydrate',
+      payload: {
+        creator: mapCreator(me.data),
+        settings: { ...initialState.settings, ...mapSettings(me.data.settings) },
+        donations: donationsRes.data.map(mapDonation),
+        payouts: payoutsRes.data.map(mapPayout),
+        payoutAccounts: accountsRes.data.map(mapAccount),
+      },
+    })
+    return mapBalance(balanceRes.data)
   }, [])
 
-  const api = useMemo(() => {
+  const [remoteBalance, setRemoteBalance] = useState(null)
+
+  const refresh = useCallback(async () => {
+    if (mode !== 'ready') return
+    const bal = await loadFromApi()
+    setRemoteBalance(bal)
+  }, [mode, loadFromApi])
+
+  // Hydrate once on mount when a session exists.
+  useEffect(() => {
+    if (!API_ENABLED || !tokens.hasSession) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        await loadFromApi()
+        if (!cancelled) {
+          setMode('ready')
+          setLoggedIn(true)
+        }
+      } catch {
+        // Backend tidak tersedia — jangan biarkan aplikasi kosong.
+        if (!cancelled) {
+          setMode('demo')
+          setLoggedIn(false)
+          tokens.clear()
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [loadFromApi])
+
+  /* ---------------- auth actions ---------------- */
+
+  const login = useCallback(
+    async (email, password) => {
+      setAuthError(null)
+      try {
+        const data = await api.login(email, password)
+        setLoggedIn(true)
+        const bal = await loadFromApi()
+        setRemoteBalance(bal)
+        setMode('ready')
+        return data
+      } catch (err) {
+        setAuthError(err.message || 'Gagal masuk')
+        throw err
+      }
+    },
+    [loadFromApi],
+  )
+
+  const register = useCallback(async (email, password, displayName) => {
+    setAuthError(null)
+    return api.register({ email, password, display_name: displayName })
+  }, [])
+
+  const logout = useCallback(async () => {
+    await api.logout()
+    setLoggedIn(false)
+    setRemoteBalance(null)
+    setMode('demo')
+    dispatch({ type: 'reset' })
+  }, [])
+
+  /* ---------------- unified api surface ---------------- */
+
+  const apiSurface = useMemo(() => {
     const broadcast = (donation) =>
       channelRef.current?.postMessage({ type: 'alert', donation })
 
     const find = (id) => state.donations.find((d) => d.id === id)
+    const live = mode === 'ready'
 
     // `current` pada target harus mengikuti dukungan terverifikasi, bukan angka
     // statis dari seed — kalau tidak, halaman publik & dashboard menampilkan
@@ -229,9 +348,51 @@ export function StoreProvider({ children }) {
       payoutAccounts: state.payoutAccounts,
       blockedSupporters: state.blockedSupporters,
       goal,
+      mode,
+      apiEnabled: API_ENABLED,
+
+      auth: {
+        loggedIn,
+        error: authError,
+        login,
+        register,
+        logout,
+        refresh,
+      },
 
       // --- viewer
-      createDonation: (payload) => {
+      createDonation: async (payload) => {
+        if (live) {
+          const key = uid('idem')
+          const { data } = await api.createDonation(
+            {
+              handle: creator.handle,
+              amount: payload.amount,
+              supporter_name: payload.name,
+              message: payload.message || null,
+              is_anonymous: Boolean(payload.isAnonymous),
+            },
+            key,
+          )
+          const donation = {
+            id: data.donation_id,
+            name: payload.name,
+            amount: data.amount,
+            message: payload.message,
+            status: data.status,
+            createdAt: new Date().toISOString(),
+            paidAt: null,
+            shownAt: null,
+            method: 'QRIS',
+            isAnonymous: Boolean(payload.isAnonymous),
+            messageVisible: true,
+            checkoutUrl: data.checkout_url,
+            expiresAt: data.expires_at,
+          }
+          dispatch({ type: 'createDonation', payload: donation })
+          return donation
+        }
+
         const donation = {
           id: uid('don'),
           status: 'pending',
@@ -245,36 +406,116 @@ export function StoreProvider({ children }) {
         dispatch({ type: 'createDonation', payload: donation })
         return donation
       },
-      claimPaid: (id) => dispatch({ type: 'claimPaid', id }),
+
+      claimPaid: async (id) => {
+        if (live) {
+          const { data } = await api.donationStatus(id)
+          if (data.status !== 'pending') await refresh()
+          return data.status
+        }
+        return dispatch({ type: 'claimPaid', id })
+      },
 
       // --- moderator
-      verify: (id) => {
+      verify: async (id) => {
+        if (live) {
+          await api.reviewDonation(id, 'accept')
+          await refresh()
+          const d = find(id)
+          if (d) broadcast({ ...d, status: 'verified' })
+          return
+        }
         dispatch({ type: 'verify', id })
         const d = find(id)
         if (d) broadcast({ ...d, status: 'verified' })
       },
-      reject: (id) => dispatch({ type: 'reject', id }),
+
+      reject: async (id) => {
+        if (live) {
+          await api.reviewDonation(id, 'reject')
+          await refresh()
+          return
+        }
+        dispatch({ type: 'reject', id })
+      },
+
       expire: (id) => dispatch({ type: 'expire', id }),
+
       replay: (id) => {
         const d = find(id)
         if (d) broadcast(d)
       },
-      updateSettings: (payload) => dispatch({ type: 'updateSettings', payload }),
-      toggleMessage: (id) => dispatch({ type: 'toggleMessage', id }),
-      replyMessage: (id, reply) => dispatch({ type: 'replyMessage', id, reply }),
+
+      updateSettings: async (payload) => {
+        if (live) {
+          const body = toSettingsPayload(payload)
+          if (Object.keys(body).length) await api.updateSettings(body)
+          await refresh()
+        }
+        dispatch({ type: 'updateSettings', payload })
+      },
+
+      toggleMessage: async (id) => {
+        if (live) {
+          const d = find(id)
+          await api.toggleMessage(id, d?.messageVisible === false)
+          await refresh()
+          return
+        }
+        dispatch({ type: 'toggleMessage', id })
+      },
+
+      replyMessage: async (id, reply) => {
+        if (live) {
+          await api.replyMessage(id, reply)
+          await refresh()
+          return
+        }
+        dispatch({ type: 'replyMessage', id, reply })
+      },
+
+      // Belum punya endpoint backend — tetap lokal, dicatat di README.
       toggleBlockSupporter: (name) => dispatch({ type: 'toggleBlockSupporter', name }),
+
+      // Target dikelola lokal pada mode API sampai endpoint PATCH /goals ada.
       updateGoal: (payload) => dispatch({ type: 'updateGoal', payload }),
-      createPayout: (payload) => dispatch({ type: 'createPayout', ...payload }),
+
+      createPayout: async (payload) => {
+        if (live) {
+          await api.createPayout({
+            payout_account_id: payload.accountId,
+            amount: payload.amount,
+            otp_code: payload.otp ?? '000000',
+          })
+          await refresh()
+          return
+        }
+        dispatch({ type: 'createPayout', ...payload })
+      },
+
       reset: () => dispatch({ type: 'reset' }),
 
       // --- derived
       stats: deriveStats(state.donations),
       topSupporters: deriveTopSupporters(state.donations),
-      balance: deriveBalance(state.donations, state.payouts, state.settings.serviceFeeBorneBy),
+      balance:
+        live && remoteBalance
+          ? remoteBalance
+          : deriveBalance(state.donations, state.payouts, state.settings.serviceFeeBorneBy),
     }
-  }, [state])
+  }, [
+    state,
+    mode,
+    loggedIn,
+    authError,
+    login,
+    register,
+    logout,
+    refresh,
+    remoteBalance,
+  ])
 
-  return <StoreContext.Provider value={api}>{children}</StoreContext.Provider>
+  return <StoreContext.Provider value={apiSurface}>{children}</StoreContext.Provider>
 }
 
 export function useStore() {

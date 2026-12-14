@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from ..config import settings
 from ..deps import CurrentCreator, SessionDep
 from ..errors import ValidationError
-from ..models import LedgerEntry, Payout, PayoutAccount
+from ..models import Donation, LedgerEntry, Payout, PayoutAccount
 from ..schemas import (
     BalanceOut,
     PayoutAccountCreate,
@@ -20,7 +20,7 @@ from ..services.fees import mask_account
 router = APIRouter(tags=["balance"])
 
 
-async def _totals(session, creator_id: str) -> tuple[int, int, int, int]:
+async def _totals(session, creator_id: str) -> tuple[int, int, int, int, int]:
     """Return (earned, paid_out, in_flight).
 
     `earned` sengaja hanya menjumlah `donation_credit` agar angka penghasilan
@@ -48,22 +48,35 @@ async def _totals(session, creator_id: str) -> tuple[int, int, int, int]:
     ).all()
     by_status = {s: int(v) for s, v in rows}
 
+    # Gross = nominal kotor dukungan terverifikasi, untuk menampilkan biaya layanan.
+    gross = await session.scalar(
+        select(func.coalesce(func.sum(Donation.amount), 0)).where(
+            Donation.creator_id == creator_id,
+            Donation.status == "verified",
+            Donation.deleted_at.is_(None),
+        )
+    )
+
     # paid_out di sini hanya untuk tampilan; pengurangannya sudah ada di ledger.
-    return int(earned or 0), by_status.get("completed", 0), by_status.get("processing", 0), int(
-        ledger_total or 0
+    return (
+        int(earned or 0),
+        by_status.get("completed", 0),
+        by_status.get("processing", 0),
+        int(ledger_total or 0),
+        int(gross or 0),
     )
 
 
 @router.get("/balance", response_model=dict)
 async def get_balance(creator: CurrentCreator, session: SessionDep):
-    earned, paid_out, in_flight, ledger_total = await _totals(session, creator.id)
+    earned, paid_out, in_flight, ledger_total, gross = await _totals(session, creator.id)
     return {
         "data": BalanceOut(
             # ledger_total sudah memperhitungkan payout_debit.
             available=max(ledger_total, 0),
             in_flight=in_flight,
             earned=earned,
-            service_fee=0,
+            service_fee=max(gross - earned, 0),
             total_withdrawn=paid_out,
         ).model_dump()
     }
@@ -127,7 +140,7 @@ async def create_payout(payload: PayoutCreate, creator: CurrentCreator, session:
             code="BELOW_MINIMUM_PAYOUT",
         )
 
-    _earned, _paid_out, _in_flight, ledger_total = await _totals(session, creator.id)
+    _earned, _paid_out, _in_flight, ledger_total, _gross = await _totals(session, creator.id)
     available = max(ledger_total, 0)
     if payload.amount > available:
         raise ValidationError(
@@ -183,17 +196,38 @@ async def list_payouts(creator: CurrentCreator, session: SessionDep):
             .order_by(Payout.created_at.desc())
         )
     ).all()
+
+    # Sertakan label rekening agar riwayat bisa dibaca tanpa join manual.
+    accounts = {
+        a.id: a
+        for a in (
+            await session.scalars(
+                select(PayoutAccount).where(PayoutAccount.creator_id == creator.id)
+            )
+        ).all()
+    }
+
+    def _label(payout: Payout) -> str | None:
+        acc = accounts.get(payout.payout_account_id)
+        if acc is None:
+            return None
+        bank = acc.bank_code or acc.account_type
+        return f"{bank} · {mask_account(acc.account_number)}"
+
     return {
         "data": [
-            PayoutOut(
-                id=p.id,
-                amount=p.amount,
-                fee=p.fee,
-                net_amount=p.net_amount,
-                status=p.status,
-                completed_at=p.completed_at,
-                created_at=p.created_at,
-            ).model_dump()
+            {
+                **PayoutOut(
+                    id=p.id,
+                    amount=p.amount,
+                    fee=p.fee,
+                    net_amount=p.net_amount,
+                    status=p.status,
+                    completed_at=p.completed_at,
+                    created_at=p.created_at,
+                ).model_dump(),
+                "account": _label(p),
+            }
             for p in rows
         ],
         "meta": {"page": 1, "per_page": len(rows), "total": len(rows)},

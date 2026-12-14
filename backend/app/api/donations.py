@@ -174,6 +174,8 @@ async def list_donations(
                 status=d.status,
                 is_anonymous=d.is_anonymous,
                 message_visible=d.message_visible,
+                reply_message=d.reply_message,
+                replied_at=d.replied_at,
                 payment_method=d.payment_method,
                 paid_at=d.paid_at,
                 created_at=d.created_at,
