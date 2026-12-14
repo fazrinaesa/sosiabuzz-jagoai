@@ -8,16 +8,27 @@ import {
   Play,
   Sparkles,
   Sliders,
+  BookOpen,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { OVERLAY_THEMES } from '../../lib/mockData'
 import { AlertCard } from '../OverlayPage'
+import OverlayGuide from './OverlayGuide'
 
 export default function AdminOverlay() {
   const { creator, settings, updateSettings, verify, donations } = useStore()
   const [copied, setCopied] = useState(false)
+  const [tab, setTab] = useState('setup')
 
-  const overlayUrl = `${window.location.origin}/overlay/${creator.handle}`
+  const base = `${window.location.origin}/overlay/${creator.handle}`
+  const overlayUrl = base
+  const overlayKinds = [
+    { id: 'alert', label: 'Alert donasi', url: base },
+    { id: 'goal', label: 'Target dukungan', url: `${base}/goal` },
+    { id: 'top10', label: 'Top 10 pendukung', url: `${base}/top10` },
+    { id: 'recent', label: 'Dukungan terbaru', url: `${base}/recent` },
+    { id: 'qr', label: 'QR halaman donasi', url: `${base}/qr` },
+  ]
   const sample = {
     name: 'Nisa',
     amount: 10_000,
@@ -59,13 +70,33 @@ export default function AdminOverlay() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Overlay Live</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Tampilkan alert donasi di OBS, TikTok LIVE Studio, atau Streamlabs.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Overlay Live</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Tampilkan alert donasi di OBS, TikTok LIVE Studio, atau Streamlabs.
+          </p>
+        </div>
+        <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
+          {[
+            { id: 'setup', label: 'Pemasangan', icon: MonitorPlay },
+            { id: 'panduan', label: 'Panduan', icon: BookOpen },
+          ].map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[12.5px] font-bold transition
+                ${tab === id ? 'bg-white text-jago-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {tab === 'panduan' ? (
+        <OverlayGuide urls={overlayKinds} />
+      ) : (
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Preview */}
         <div className="lg:col-span-3">
@@ -192,6 +223,7 @@ export default function AdminOverlay() {
           </div>
         </div>
       </div>
+      )}
     </div>
   )
 }

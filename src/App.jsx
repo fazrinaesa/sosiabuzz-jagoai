@@ -12,9 +12,11 @@ import AdminOverlay from './pages/admin/AdminOverlay'
 import AdminAnalytics from './pages/admin/AdminAnalytics'
 import AdminSettings from './pages/admin/AdminSettings'
 import AdminBalance from './pages/admin/AdminBalance'
+import AdminGoal from './pages/admin/AdminGoal'
 import TribePage from './pages/viewer/TribePage'
 import SupportPage from './pages/viewer/SupportPage'
 import OverlayPage from './pages/OverlayPage'
+import ExtraOverlayPage from './pages/ExtraOverlayPage'
 
 /** Overlay route — forces a transparent body for OBS Browser Source. */
 function OverlayRoute() {
@@ -54,6 +56,7 @@ export default function App() {
           <Route path="donasi" element={<AdminDonations />} />
           <Route path="pendukung" element={<AdminSupporters />} />
           <Route path="saldo" element={<AdminBalance />} />
+          <Route path="target" element={<AdminGoal />} />
           <Route path="overlay" element={<AdminOverlay />} />
           <Route path="analitik" element={<AdminAnalytics />} />
           <Route path="pengaturan" element={<AdminSettings />} />
@@ -65,6 +68,7 @@ export default function App() {
 
         {/* OBS Browser Source */}
         <Route path="/overlay/:handle" element={<OverlayRoute />} />
+        <Route path="/overlay/:handle/:kind" element={<ExtraOverlayPage />} />
 
         <Route path="*" element={<Navigate to="/start" replace />} />
       </Routes>

@@ -24,6 +24,9 @@ const initialState = {
   donations: SEED_DONATIONS,
   payouts: SEED_PAYOUTS,
   payoutAccounts: PAYOUT_ACCOUNTS,
+  // Target dukungan (PRD F-13). `target: 0` menyembunyikan angka target
+  // tanpa menghapus judul — sama seperti perilaku SociaBuzz.
+  goal: CREATOR.goal,
   settings: {
     minAmount: 5000,
     alertDuration: 8,
@@ -108,6 +111,13 @@ function reducer(state, action) {
           ? state.blockedSupporters.filter((n) => n !== action.name)
           : [...state.blockedSupporters, action.name],
       }
+
+    // Target dukungan (PRD F-13). Ditulis ke dua tempat: `goal` untuk console,
+    // dan `creator.goal` agar halaman publik tetap membacanya tanpa perubahan.
+    case 'updateGoal': {
+      const goal = { ...state.goal, ...action.payload }
+      return { ...state, goal, creator: { ...state.creator, goal } }
+    }
 
     case 'createPayout': {
       const account = state.payoutAccounts.find((a) => a.id === action.accountId)
@@ -202,13 +212,23 @@ export function StoreProvider({ children }) {
 
     const find = (id) => state.donations.find((d) => d.id === id)
 
+    // `current` pada target harus mengikuti dukungan terverifikasi, bukan angka
+    // statis dari seed — kalau tidak, halaman publik & dashboard menampilkan
+    // progres yang tidak pernah berubah (PRD F-13).
+    const collected = state.donations
+      .filter((d) => d.status === 'verified')
+      .reduce((s, d) => s + d.amount, 0)
+    const goal = { ...state.goal, current: collected }
+    const creator = { ...state.creator, goal }
+
     return {
-      creator: state.creator,
+      creator,
       donations: state.donations,
       settings: state.settings,
       payouts: state.payouts,
       payoutAccounts: state.payoutAccounts,
       blockedSupporters: state.blockedSupporters,
+      goal,
 
       // --- viewer
       createDonation: (payload) => {
@@ -243,6 +263,7 @@ export function StoreProvider({ children }) {
       toggleMessage: (id) => dispatch({ type: 'toggleMessage', id }),
       replyMessage: (id, reply) => dispatch({ type: 'replyMessage', id, reply }),
       toggleBlockSupporter: (name) => dispatch({ type: 'toggleBlockSupporter', name }),
+      updateGoal: (payload) => dispatch({ type: 'updateGoal', payload }),
       createPayout: (payload) => dispatch({ type: 'createPayout', ...payload }),
       reset: () => dispatch({ type: 'reset' }),
 

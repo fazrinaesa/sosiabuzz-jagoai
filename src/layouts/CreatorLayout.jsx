@@ -14,6 +14,7 @@ import {
   LogOut,
   Sparkles,
   Banknote,
+  Target,
 } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import { useStore } from '../store/StoreContext'
@@ -24,6 +25,7 @@ const NAV = [
   { to: '/admin/donasi', label: 'Donasi', icon: Wallet },
   { to: '/admin/pendukung', label: 'Pendukung', icon: Users },
   { to: '/admin/saldo', label: 'Saldo', icon: Banknote },
+  { to: '/admin/target', label: 'Target', icon: Target },
   { to: '/admin/overlay', label: 'Overlay Live', icon: MonitorPlay },
   { to: '/admin/analitik', label: 'Analitik', icon: BarChart3 },
   { to: '/admin/pengaturan', label: 'Pengaturan', icon: Settings },

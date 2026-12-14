@@ -151,7 +151,9 @@ export default function TribePage() {
           </div>
           <div className="mt-2 flex justify-between text-[11.5px] font-semibold">
             <span className="text-slate-700">{rupiah(creator.goal.current)}</span>
-            <span className="text-slate-400">dari {rupiah(creator.goal.target)}</span>
+            <span className="text-slate-400">
+              {creator.goal.target > 0 ? `dari ${rupiah(creator.goal.target)}` : 'terkumpul'}
+            </span>
           </div>
         </div>
 
