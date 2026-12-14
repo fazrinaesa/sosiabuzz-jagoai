@@ -13,6 +13,7 @@ import {
   Bell,
   LogOut,
   Sparkles,
+  Banknote,
 } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import { useStore } from '../store/StoreContext'
@@ -22,13 +23,14 @@ const NAV = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/donasi', label: 'Donasi', icon: Wallet },
   { to: '/admin/pendukung', label: 'Pendukung', icon: Users },
+  { to: '/admin/saldo', label: 'Saldo', icon: Banknote },
   { to: '/admin/overlay', label: 'Overlay Live', icon: MonitorPlay },
   { to: '/admin/analitik', label: 'Analitik', icon: BarChart3 },
   { to: '/admin/pengaturan', label: 'Pengaturan', icon: Settings },
 ]
 
 export default function CreatorLayout() {
-  const { creator, stats } = useStore()
+  const { creator, stats, balance } = useStore()
   const [open, setOpen] = useState(false)
   const location = useLocation()
 
@@ -77,7 +79,7 @@ export default function CreatorLayout() {
         </Link>
         <span className="ml-auto flex items-center gap-2 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          {rupiah(creator.balance, { compact: true })}
+          {rupiah(balance.available, { compact: true })}
         </span>
       </div>
 
@@ -155,7 +157,7 @@ export default function CreatorLayout() {
               <div className="ml-auto flex items-center gap-2">
                 <div className="hidden items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-[12px] font-bold text-slate-600 sm:flex">
                   <Wallet className="h-3.5 w-3.5 text-jago-600" />
-                  Saldo {rupiah(creator.balance)}
+                  Saldo {rupiah(balance.available)}
                 </div>
                 <button className="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100">
                   <Bell className="h-[18px] w-[18px]" />

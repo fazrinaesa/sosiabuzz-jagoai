@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   Trash2,
   Check,
+  Sparkles,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { PAYMENT_METHODS } from '../../lib/mockData'
@@ -153,8 +154,120 @@ export default function AdminSettings() {
                 checked={settings.profanityFilter}
                 onChange={(v) => updateSettings({ profanityFilter: v })}
                 label="Filter kata kasar"
-                description="Pesan yang mengandung kata terlarang ditahan untuk ditinjau moderator."
+                description="Pesan yang mengandung kata terlarang disensor otomatis di overlay & halaman publik."
               />
+            </div>
+
+            {settings.profanityFilter && (
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <label className="label">Kata yang disensor</label>
+                <input
+                  value={settings.bannedWords.join(', ')}
+                  onChange={(e) =>
+                    updateSettings({
+                      bannedWords: e.target.value
+                        .split(',')
+                        .map((w) => w.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  placeholder="pisahkan dengan koma"
+                  className="input !bg-white"
+                />
+                <p className="mt-1.5 text-[11px] text-slate-400">
+                  {settings.bannedWords.length} kata aktif. Pesan tetap tersimpan utuh untuk audit,
+                  hanya tampilannya yang disensor.
+                </p>
+              </div>
+            )}
+
+            <div className="mt-4 rounded-xl border border-slate-200 p-3.5">
+              <label className="label">Biaya layanan 5% ditanggung oleh</label>
+              <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                {[
+                  { id: 'creator', label: 'Kreator (saya)', note: 'Pendukung bayar nominal penuh' },
+                  { id: 'supporter', label: 'Pendukung', note: 'Ditambahkan 5% ke tagihan' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    onClick={() => updateSettings({ serviceFeeBorneBy: opt.id })}
+                    className={`rounded-xl border px-3.5 py-2.5 text-left transition
+                      ${settings.serviceFeeBorneBy === opt.id
+                        ? 'border-jago-500 bg-jago-50 ring-2 ring-jago-100'
+                        : 'border-slate-200 hover:bg-slate-50'}`}
+                  >
+                    <p className="text-[12.5px] font-extrabold text-slate-900">{opt.label}</p>
+                    <p className="text-[11px] text-slate-500">{opt.note}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Overlay behaviour — PRD F-12 */}
+          <section className="card p-5">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+              <Sparkles className="h-4 w-4 text-jago-600" /> Perilaku alert overlay
+            </h2>
+            <p className="mt-1 text-[12px] text-slate-500">
+              Pengaturan ini menentukan bagaimana alert tampil saat live.
+            </p>
+
+            <div className="mt-2 divide-y divide-slate-100">
+              <Toggle
+                checked={settings.soundEnabled}
+                onChange={(v) => updateSettings({ soundEnabled: v })}
+                label="Suara alert"
+                description="Bunyikan efek suara setiap alert muncul."
+              />
+              <Toggle
+                checked={settings.ttsEnabled}
+                onChange={(v) => updateSettings({ ttsEnabled: v })}
+                label="Bacakan pesan (Text-to-Speech)"
+                description="Pesan pendukung dibacakan otomatis oleh suara sintetis."
+              />
+              <Toggle
+                checked={settings.gifEnabled}
+                onChange={(v) => updateSettings({ gifEnabled: v })}
+                label="Animasi GIF"
+                description="Tampilkan animasi pada alert."
+              />
+            </div>
+
+            {settings.ttsEnabled && (
+              <div className="mt-3">
+                <label className="label">TTS hanya untuk dukungan minimal</label>
+                <input
+                  type="number"
+                  className="input"
+                  value={settings.ttsMinAmount}
+                  onChange={(e) => updateSettings({ ttsMinAmount: Number(e.target.value) })}
+                />
+                <p className="mt-1.5 text-[11px] text-slate-400">
+                  Isi 0 agar semua dukungan dibacakan. Saat ini{' '}
+                  {settings.ttsMinAmount > 0
+                    ? `mulai ${rupiah(settings.ttsMinAmount)}`
+                    : 'semua dukungan'}
+                  .
+                </p>
+              </div>
+            )}
+
+            <div className="mt-4">
+              <label className="label">Durasi tampil alert</label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={3}
+                  max={30}
+                  value={settings.alertDuration}
+                  onChange={(e) => updateSettings({ alertDuration: Number(e.target.value) })}
+                  className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-slate-200 accent-jago-600"
+                />
+                <span className="w-14 shrink-0 text-right text-[12.5px] font-extrabold text-slate-900">
+                  {settings.alertDuration}s
+                </span>
+              </div>
             </div>
           </section>
 

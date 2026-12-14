@@ -7,11 +7,16 @@ import {
   Download,
   Filter,
   Wallet,
+  Eye,
+  EyeOff,
+  MessageSquareReply,
+  Send,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { rupiah, timeAgo, clockTime } from '../../lib/format'
 import Avatar from '../../components/Avatar'
 import StatusBadge from '../../components/StatusBadge'
+import Modal from '../../components/Modal'
 import { STATUS_LABELS } from '../../lib/statuses'
 
 const TABS = [
@@ -24,9 +29,11 @@ const TABS = [
 ]
 
 export default function AdminDonations() {
-  const { donations, verify, reject, replay } = useStore()
+  const { donations, verify, reject, replay, toggleMessage, replyMessage } = useStore()
   const [tab, setTab] = useState('all')
   const [q, setQ] = useState('')
+  const [replyTo, setReplyTo] = useState(null)
+  const [replyText, setReplyText] = useState('')
 
   const counts = useMemo(() => {
     const c = { all: donations.length }
@@ -183,13 +190,43 @@ export default function AdminDonations() {
                         </>
                       )}
                       {d.status === 'verified' && (
-                        <button
-                          onClick={() => replay(d.id)}
-                          title="Tampilkan ulang alert"
-                          className="rounded-lg bg-slate-100 p-2 text-slate-600 transition hover:bg-slate-200"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                        </button>
+                        <>
+                          <button
+                            onClick={() => replay(d.id)}
+                            title="Tampilkan ulang alert"
+                            className="rounded-lg bg-slate-100 p-2 text-slate-600 transition hover:bg-slate-200"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() => toggleMessage(d.id)}
+                            title={
+                              d.messageVisible === false
+                                ? 'Tampilkan pesan di halaman publik'
+                                : 'Sembunyikan pesan dari halaman publik'
+                            }
+                            className={`rounded-lg p-2 transition
+                              ${d.messageVisible === false
+                                ? 'bg-rose-50 text-rose-600 hover:bg-rose-100'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                          >
+                            {d.messageVisible === false ? (
+                              <EyeOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setReplyTo(d)
+                              setReplyText(d.reply ?? '')
+                            }}
+                            title="Balas pesan pendukung"
+                            className="rounded-lg bg-jago-50 p-2 text-jago-600 transition hover:bg-jago-100"
+                          >
+                            <MessageSquareReply className="h-3.5 w-3.5" />
+                          </button>
+                        </>
                       )}
                       {(d.status === 'rejected' || d.status === 'expired') && (
                         <span className="text-[11px] text-slate-400">—</span>
@@ -224,6 +261,60 @@ export default function AdminDonations() {
           </span>
         </div>
       </div>
+
+      {/* Balas pesan pendukung (PRD F-07) */}
+      <Modal
+        open={Boolean(replyTo)}
+        onClose={() => setReplyTo(null)}
+        title="Balas pesan pendukung"
+        description={replyTo ? `Kepada ${replyTo.name} · ${rupiah(replyTo.amount)}` : undefined}
+      >
+        {replyTo && (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-slate-50 px-3.5 py-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Pesan masuk
+              </p>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-slate-700">
+                “{replyTo.message}”
+              </p>
+            </div>
+
+            <div>
+              <label className="label">Balasan kamu</label>
+              <textarea
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value.slice(0, 1000))}
+                placeholder="Tulis balasan yang akan dikirim ke email pendukung…"
+                className="input min-h-[110px] resize-y"
+              />
+              <p className="mt-1.5 text-[11px] text-slate-400">{replyText.length}/1000</p>
+            </div>
+
+            <p className="text-[11.5px] leading-relaxed text-slate-500">
+              Balasan dikirim ke email pendukung. Pesan asli tetap tampil di halaman publik
+              kecuali kamu sembunyikan.
+            </p>
+
+            <div className="flex gap-2">
+              <button onClick={() => setReplyTo(null)} className="btn-ghost flex-1">
+                Batal
+              </button>
+              <button
+                onClick={() => {
+                  replyMessage(replyTo.id, replyText.trim())
+                  setReplyTo(null)
+                  setReplyText('')
+                }}
+                disabled={!replyText.trim()}
+                className="btn-primary flex-1 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" /> Kirim balasan
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

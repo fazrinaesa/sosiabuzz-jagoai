@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Word lock/temp files
+~$*
+nul
+
+# PRD generator + riset dokumen (tooling internal, bukan bagian aplikasi)
+scripts/
+__pycache__/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

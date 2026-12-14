@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Search, Trophy, Users, TrendingUp, Heart } from 'lucide-react'
+import { Search, Trophy, Users, TrendingUp, Heart, Ban, ShieldCheck } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { rupiah, timeAgo, numberID } from '../../lib/format'
 import Avatar from '../../components/Avatar'
 
 export default function AdminSupporters() {
-  const { donations, topSupporters } = useStore()
+  const { donations, topSupporters, blockedSupporters, toggleBlockSupporter } = useStore()
   const [q, setQ] = useState('')
 
   const supporters = useMemo(() => {
@@ -113,9 +113,9 @@ export default function AdminSupporters() {
           <table className="w-full min-w-[600px] text-left">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                {['#', 'Pendukung', 'Dukungan', 'Total', 'Terakhir'].map((h) => (
+                {['#', 'Pendukung', 'Dukungan', 'Total', 'Terakhir', ''].map((h, i) => (
                   <th
-                    key={h}
+                    key={h || i}
                     className="px-4 py-3 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400"
                   >
                     {h}
@@ -124,22 +124,58 @@ export default function AdminSupporters() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((s, i) => (
-                <tr key={s.name} className="transition hover:bg-slate-50/70">
-                  <td className="w-10 px-4 py-3 text-[12px] font-bold text-slate-400">{i + 1}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <Avatar name={s.name} size="sm" />
-                      <span className="text-[13px] font-bold text-slate-900">{s.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-[12.5px] text-slate-600">{s.count}×</td>
-                  <td className="px-4 py-3 text-[13px] font-extrabold text-slate-900">
-                    {rupiah(s.total)}
-                  </td>
-                  <td className="px-4 py-3 text-[12px] text-slate-500">{timeAgo(s.lastAt)}</td>
-                </tr>
-              ))}
+              {filtered.map((s, i) => {
+                const blocked = blockedSupporters.includes(s.name)
+                return (
+                  <tr
+                    key={s.name}
+                    className={`transition hover:bg-slate-50/70 ${blocked ? 'opacity-60' : ''}`}
+                  >
+                    <td className="w-10 px-4 py-3 text-[12px] font-bold text-slate-400">{i + 1}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <Avatar name={s.name} size="sm" />
+                        <div className="min-w-0">
+                          <span className="block truncate text-[13px] font-bold text-slate-900">
+                            {s.name}
+                          </span>
+                          {blocked && (
+                            <span className="text-[10.5px] font-bold text-rose-600">Diblokir</span>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-[12.5px] text-slate-600">{s.count}×</td>
+                    <td className="px-4 py-3 text-[13px] font-extrabold text-slate-900">
+                      {rupiah(s.total)}
+                    </td>
+                    <td className="px-4 py-3 text-[12px] text-slate-500">{timeAgo(s.lastAt)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => toggleBlockSupporter(s.name)}
+                        disabled={s.isAnonymous}
+                        title={
+                          s.isAnonymous
+                            ? 'Pendukung anonim tidak bisa diblokir per nama'
+                            : blocked
+                              ? 'Buka blokir'
+                              : 'Blokir pendukung'
+                        }
+                        className={`rounded-lg p-2 transition disabled:cursor-not-allowed disabled:opacity-40
+                          ${blocked
+                            ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                            : 'bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-600'}`}
+                      >
+                        {blocked ? (
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                        ) : (
+                          <Ban className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

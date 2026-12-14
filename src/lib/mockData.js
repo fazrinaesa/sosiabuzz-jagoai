@@ -153,9 +153,66 @@ export const PAYMENT_METHODS = [
   { code: 'TRANSFER', label: 'Transfer Manual', note: 'Verifikasi oleh moderator', fee: 'Gratis', icon: 'bank' },
 ]
 
+// --- Keuangan kreator (F-09) --------------------------------------------
+// Biaya layanan platform, dipotong dari nominal dukungan. Lihat PRD §2.5.
+export const SERVICE_FEE_RATE = 0.05
+export const MIN_PAYOUT = 5_000
+export const PAYOUT_FEE = 900
+
+export const PAYOUT_ACCOUNTS = [
+  {
+    id: 'acc_bca',
+    type: 'bank',
+    bank: 'BCA',
+    number: '8820 4471 9902',
+    holder: 'Dimas Pratama',
+    verified: true,
+    isDefault: true,
+  },
+  {
+    id: 'acc_gopay',
+    type: 'ewallet',
+    bank: 'GoPay',
+    number: '0812 8899 1122',
+    holder: 'Dimas Pratama',
+    verified: true,
+    isDefault: false,
+  },
+]
+
+export const SEED_PAYOUTS = [
+  {
+    id: 'po_9f21',
+    amount: 150_000,
+    fee: 900,
+    account: 'BCA · 8820 4471 9902',
+    status: 'completed',
+    createdAt: minutesAgo(60 * 26),
+    completedAt: minutesAgo(60 * 25),
+  },
+  {
+    id: 'po_8c44',
+    amount: 100_000,
+    fee: 900,
+    account: 'BCA · 8820 4471 9902',
+    status: 'completed',
+    createdAt: minutesAgo(60 * 24 * 9),
+    completedAt: minutesAgo(60 * 24 * 8),
+  },
+]
+
+// Distribusi transaksi per jam (0–23) untuk analitik "jam ramai" (F-10).
+export const HOURLY_ACTIVITY = [
+  2, 1, 0, 0, 0, 1, 3, 5, 6, 8, 7, 5, 4, 6, 8, 9, 11, 14, 18, 26, 34, 31, 22, 12,
+]
+
 export const OVERLAY_THEMES = [
   { id: 'neon', name: 'Neon Blue', accent: '#5b8bd0', bg: 'rgba(19,30,61,0.92)' },
   { id: 'sunset', name: 'Sunset', accent: '#f59e0b', bg: 'rgba(60,24,10,0.92)' },
   { id: 'mint', name: 'Mint', accent: '#10b981', bg: 'rgba(6,40,32,0.92)' },
   { id: 'rose', name: 'Rose', accent: '#f43f5e', bg: 'rgba(56,12,26,0.92)' },
 ]
+
+// Kata yang disensor di overlay & halaman publik (F-12).
+export const DEFAULT_BANNED_WORDS = ['anjing', 'bangsat', 'kontol', 'memek', 'goblok']
+

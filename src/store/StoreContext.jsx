@@ -9,8 +9,8 @@ import {
   useReducer,
   useRef,
 } from 'react'
-import { CREATOR, SEED_DONATIONS } from '../lib/mockData'
-import { uid } from '../lib/format'
+import { CREATOR, SEED_DONATIONS, SEED_PAYOUTS, PAYOUT_ACCOUNTS, DEFAULT_BANNED_WORDS, SERVICE_FEE_RATE } from '../lib/mockData'
+import { uid, netAmount } from '../lib/format'
 
 const STORAGE_KEY = 'sosiabuzz-jagoai:v1'
 const CHANNEL_NAME = 'sosiabuzz-jagoai'
@@ -22,16 +22,24 @@ const CHANNEL_NAME = 'sosiabuzz-jagoai'
 const initialState = {
   creator: CREATOR,
   donations: SEED_DONATIONS,
+  payouts: SEED_PAYOUTS,
+  payoutAccounts: PAYOUT_ACCOUNTS,
   settings: {
     minAmount: 5000,
     alertDuration: 8,
     autoApprove: false, // skip manual verification (needs a working webhook)
     soundEnabled: true,
+    ttsEnabled: true,
+    ttsMinAmount: 0,
+    gifEnabled: true,
     profanityFilter: true,
+    bannedWords: DEFAULT_BANNED_WORDS,
     overlayTheme: 'neon',
     acceptMessage: true,
     requireName: true,
+    serviceFeeBorneBy: 'creator', // creator | supporter
   },
+  blockedSupporters: [],
 }
 
 const withStatus = (donations, id, patch) =>
@@ -74,6 +82,46 @@ function reducer(state, action) {
 
     case 'updateSettings':
       return { ...state, settings: { ...state.settings, ...action.payload } }
+
+    // Pesan pendukung disembunyikan dari halaman publik & overlay, tapi tetap
+    // tersimpan untuk audit (PRD F-07).
+    case 'toggleMessage':
+      return {
+        ...state,
+        donations: state.donations.map((d) =>
+          d.id === action.id ? { ...d, messageVisible: d.messageVisible === false } : d,
+        ),
+      }
+
+    case 'replyMessage':
+      return {
+        ...state,
+        donations: state.donations.map((d) =>
+          d.id === action.id ? { ...d, reply: action.reply, repliedAt: new Date().toISOString() } : d,
+        ),
+      }
+
+    case 'toggleBlockSupporter':
+      return {
+        ...state,
+        blockedSupporters: state.blockedSupporters.includes(action.name)
+          ? state.blockedSupporters.filter((n) => n !== action.name)
+          : [...state.blockedSupporters, action.name],
+      }
+
+    case 'createPayout': {
+      const account = state.payoutAccounts.find((a) => a.id === action.accountId)
+      const payout = {
+        id: uid('po'),
+        amount: action.amount,
+        fee: action.fee,
+        account: account ? `${account.bank} · ${account.number}` : '—',
+        status: 'processing',
+        createdAt: new Date().toISOString(),
+        completedAt: null,
+      }
+      return { ...state, payouts: [payout, ...state.payouts] }
+    }
 
     case 'reset':
       return initialState
@@ -158,6 +206,9 @@ export function StoreProvider({ children }) {
       creator: state.creator,
       donations: state.donations,
       settings: state.settings,
+      payouts: state.payouts,
+      payoutAccounts: state.payoutAccounts,
+      blockedSupporters: state.blockedSupporters,
 
       // --- viewer
       createDonation: (payload) => {
@@ -168,6 +219,7 @@ export function StoreProvider({ children }) {
           paidAt: null,
           shownAt: null,
           method: 'QRIS',
+          messageVisible: true,
           ...payload,
         }
         dispatch({ type: 'createDonation', payload: donation })
@@ -188,11 +240,16 @@ export function StoreProvider({ children }) {
         if (d) broadcast(d)
       },
       updateSettings: (payload) => dispatch({ type: 'updateSettings', payload }),
+      toggleMessage: (id) => dispatch({ type: 'toggleMessage', id }),
+      replyMessage: (id, reply) => dispatch({ type: 'replyMessage', id, reply }),
+      toggleBlockSupporter: (name) => dispatch({ type: 'toggleBlockSupporter', name }),
+      createPayout: (payload) => dispatch({ type: 'createPayout', ...payload }),
       reset: () => dispatch({ type: 'reset' }),
 
       // --- derived
       stats: deriveStats(state.donations),
       topSupporters: deriveTopSupporters(state.donations),
+      balance: deriveBalance(state.donations, state.payouts, state.settings.serviceFeeBorneBy),
     }
   }, [state])
 
@@ -241,4 +298,35 @@ function deriveTopSupporters(donations) {
       map.set(key, { ...prev, total: prev.total + d.amount, count: prev.count + 1 })
     })
   return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 5)
+}
+
+/**
+ * Saldo kreator dihitung dari ledger, bukan disimpan sebagai satu angka yang
+ * dimutasi (PRD §9.3). Sumbernya: dukungan verified dikurangi biaya layanan,
+ * lalu dikurangi pencairan yang sudah selesai.
+ */
+function deriveBalance(donations, payouts = [], feeBorneBy = 'creator') {
+  const verified = donations.filter((d) => d.status === 'verified')
+  const gross = verified.reduce((s, d) => s + d.amount, 0)
+  // Kalau pendukung yang menanggung biaya layanan, kreator menerima penuh.
+  const earned = feeBorneBy === 'supporter'
+    ? gross
+    : verified.reduce((s, d) => s + netAmount(d.amount, SERVICE_FEE_RATE), 0)
+
+  const paidOut = payouts
+    .filter((p) => p.status === 'completed')
+    .reduce((s, p) => s + p.amount, 0)
+  const inFlight = payouts
+    .filter((p) => p.status === 'processing')
+    .reduce((s, p) => s + p.amount, 0)
+
+  return {
+    gross,
+    earned,
+    serviceFee: gross - earned,
+    paidOut,
+    inFlight,
+    available: Math.max(earned - paidOut - inFlight, 0),
+    totalWithdrawn: paidOut,
+  }
 }

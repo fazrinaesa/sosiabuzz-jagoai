@@ -11,6 +11,7 @@ import AdminSupporters from './pages/admin/AdminSupporters'
 import AdminOverlay from './pages/admin/AdminOverlay'
 import AdminAnalytics from './pages/admin/AdminAnalytics'
 import AdminSettings from './pages/admin/AdminSettings'
+import AdminBalance from './pages/admin/AdminBalance'
 import TribePage from './pages/viewer/TribePage'
 import SupportPage from './pages/viewer/SupportPage'
 import OverlayPage from './pages/OverlayPage'
@@ -52,6 +53,7 @@ export default function App() {
           <Route index element={<AdminDashboard />} />
           <Route path="donasi" element={<AdminDonations />} />
           <Route path="pendukung" element={<AdminSupporters />} />
+          <Route path="saldo" element={<AdminBalance />} />
           <Route path="overlay" element={<AdminOverlay />} />
           <Route path="analitik" element={<AdminAnalytics />} />
           <Route path="pengaturan" element={<AdminSettings />} />

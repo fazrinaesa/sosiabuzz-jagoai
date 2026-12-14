@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/StoreContext'
 import { OVERLAY_THEMES } from '../lib/mockData'
-import { rupiah, initials } from '../lib/format'
+import { rupiah, initials, maskBannedWords } from '../lib/format'
 
 const CHANNEL_NAME = 'sosiabuzz-jagoai'
 
 /**
  * Alert card shown on the OBS Browser Source.
  * Kept visually heavy so it reads well at 1080p and when downscaled.
+ *
+ * `bannedWords` comes from creator settings — filtering happens here so the
+ * raw message never leaves the console unfiltered (PRD F-12).
  */
-export function AlertCard({ donation, theme, progress = 0 }) {
+export function AlertCard({ donation, theme, progress = 0, bannedWords = [] }) {
   if (!donation) return null
+
+  const name = maskBannedWords(donation.name, bannedWords)
+  const message = maskBannedWords(donation.message, bannedWords)
 
   return (
     <div
@@ -27,13 +33,13 @@ export function AlertCard({ donation, theme, progress = 0 }) {
         className="grid h-14 w-14 shrink-0 place-items-center rounded-xl text-lg font-extrabold text-white"
         style={{ background: `linear-gradient(135deg, ${theme.accent}, ${theme.accent}99)` }}
       >
-        {initials(donation.name)}
+        {initials(name)}
       </div>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="truncate text-[17px] font-extrabold text-white drop-shadow">
-            {donation.name}
+            {name}
           </span>
           <span
             className="shrink-0 rounded-md px-2 py-0.5 text-[13px] font-extrabold text-white"
@@ -43,7 +49,7 @@ export function AlertCard({ donation, theme, progress = 0 }) {
           </span>
         </div>
         <p className="mt-1 line-clamp-2 text-[14px] leading-snug text-white/85">
-          {donation.message}
+          {message}
         </p>
 
         {/* Progress bar */}
@@ -117,7 +123,12 @@ export default function OverlayPage() {
   return (
     <div className="flex min-h-screen w-full items-end justify-center p-8 pb-16">
       {current ? (
-        <AlertCard donation={current} theme={theme} progress={progress} />
+        <AlertCard
+          donation={current}
+          theme={theme}
+          progress={progress}
+          bannedWords={settings.profanityFilter ? settings.bannedWords : []}
+        />
       ) : (
         debug && (
           <div className="rounded-xl border border-dashed border-slate-400/50 bg-black/40 px-4 py-2 text-xs font-bold text-white/70">
