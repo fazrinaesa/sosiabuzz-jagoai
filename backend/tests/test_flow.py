@@ -1,0 +1,357 @@
+"""Test integrasi alur kritis: auth → donasi → webhook → saldo.
+
+Memakai database SQLite sementara dan TestClient, jadi alur sungguhan
+dijalankan — bukan mock.
+"""
+import hashlib
+import hmac
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+# Env (DATABASE_URL dsb.) sudah disiapkan di conftest.py sebelum modul ini.
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import app  # noqa: E402
+
+API = "/api/v1"
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(scope="module")
+def creator(client):
+    """Daftar, verifikasi email, login. Return (token, handle)."""
+    email = "dimas@example.com"
+    r = client.post(
+        f"{API}/auth/register",
+        json={"email": email, "password": "rahasia123", "display_name": "Dimas Gaming"},
+    )
+    assert r.status_code == 201, r.text
+
+    login = client.post(f"{API}/auth/login", json={"email": email, "password": "rahasia123"})
+    # Email belum diverifikasi -> harus ditolak (F-01)
+    assert login.status_code == 403
+    assert login.json()["error"]["code"] == "EMAIL_NOT_VERIFIED"
+
+    # Verifikasi butuh token, jadi terbitkan lewat jalur internal test:
+    # login gagal, maka kita verifikasi langsung di DB via endpoint verify
+    # setelah memaksa verifikasi memakai sesi DB.
+    import asyncio
+
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Creator
+
+    async def _verify():
+        async with SessionLocal() as s:
+            c = await s.scalar(select(Creator).where(Creator.email == email))
+            c.email_verified_at = datetime.now(timezone.utc)
+            await s.commit()
+            return c.handle
+
+    handle = asyncio.run(_verify())
+
+    login = client.post(f"{API}/auth/login", json={"email": email, "password": "rahasia123"})
+    assert login.status_code == 200, login.text
+    data = login.json()["data"]
+    return data["access_token"], handle
+
+
+def _auth(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _sign(raw: bytes, ts: str) -> str:
+    return hmac.new(b"test-secret", f"{ts}.".encode() + raw, hashlib.sha256).hexdigest()
+
+
+def test_health(client):
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+
+
+def test_me_requires_token(client):
+    r = client.get(f"{API}/creators/me")
+    assert r.status_code == 401
+
+
+def test_me_with_token(client, creator):
+    token, handle = creator
+    r = client.get(f"{API}/creators/me", headers=_auth(token))
+    assert r.status_code == 200
+    body = r.json()["data"]
+    assert body["handle"] == handle
+    assert body["settings"]["min_donation_amount"] == 10_000
+
+
+def test_public_page_not_found(client):
+    r = client.get(f"{API}/public/tidak-ada")
+    assert r.status_code == 404
+    assert r.json()["error"]["code"] == "CREATOR_NOT_FOUND"
+
+
+def test_donation_below_minimum_rejected(client, creator):
+    _, handle = creator
+    r = client.post(
+        f"{API}/donations",
+        json={"handle": handle, "amount": 5_000, "supporter_name": "Budi"},
+    )
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "AMOUNT_BELOW_MINIMUM"
+
+
+def test_full_donation_to_balance_flow(client, creator):
+    """Alur paling penting: buat tagihan → webhook → saldo bertambah."""
+    token, handle = creator
+
+    r = client.post(
+        f"{API}/donations",
+        json={
+            "handle": handle,
+            "amount": 100_000,
+            "supporter_name": "Budi",
+            "message": "Semangat!",
+        },
+        headers={"X-Idempotency-Key": "ord_flow_1"},
+    )
+    assert r.status_code == 201, r.text
+    created = r.json()["data"]
+    assert created["status"] == "pending"
+    assert created["total_paid"] == 100_000
+    assert created["fee_breakdown"]["service_fee"] == 5_000
+
+    # Saldo masih 0 sebelum webhook.
+    bal = client.get(f"{API}/balance", headers=_auth(token)).json()["data"]
+    assert bal["available"] == 0
+
+    # Webhook charge.paid
+    payload = {
+        "event_id": "evt_1",
+        "event_type": "charge.paid",
+        "data": {"app_order_id": "ord_flow_1", "amount": 100_000},
+    }
+    raw = json.dumps(payload).encode()
+    ts = str(int(datetime.now(timezone.utc).timestamp()))
+    r = client.post(
+        f"{API}/webhooks/jagoai-pay",
+        content=raw,
+        headers={
+            "X-JagoaiPay-Signature": _sign(raw, ts),
+            "X-JagoaiPay-Timestamp": ts,
+            "Content-Type": "application/json",
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "verified"
+
+    # Saldo = 100.000 - 5% = 95.000
+    bal = client.get(f"{API}/balance", headers=_auth(token)).json()["data"]
+    assert bal["earned"] == 95_000
+    assert bal["available"] == 95_000
+
+    # Status donasi jadi verified
+    st = client.get(f"{API}/donations/{created['donation_id']}/status").json()["data"]
+    assert st["status"] == "verified"
+
+
+def test_webhook_bad_signature_rejected(client, creator):
+    _, handle = creator
+    client.post(
+        f"{API}/donations",
+        json={"handle": handle, "amount": 20_000, "supporter_name": "Sari"},
+        headers={"X-Idempotency-Key": "ord_sig"},
+    )
+    payload = {
+        "event_id": "evt_bad",
+        "event_type": "charge.paid",
+        "data": {"app_order_id": "ord_sig", "amount": 20_000},
+    }
+    raw = json.dumps(payload).encode()
+    r = client.post(
+        f"{API}/webhooks/jagoai-pay",
+        content=raw,
+        headers={
+            "X-JagoaiPay-Signature": "deadbeef",
+            "X-JagoaiPay-Timestamp": str(int(datetime.now(timezone.utc).timestamp())),
+            "Content-Type": "application/json",
+        },
+    )
+    assert r.status_code == 401
+    assert r.json()["error"]["code"] == "INVALID_SIGNATURE"
+
+
+def test_webhook_idempotent(client, creator):
+    """Event yang sama dua kali tidak boleh menambah saldo dua kali."""
+    token, handle = creator
+
+    client.post(
+        f"{API}/donations",
+        json={"handle": handle, "amount": 50_000, "supporter_name": "Dewi"},
+        headers={"X-Idempotency-Key": "ord_idem"},
+    )
+
+    payload = {
+        "event_id": "evt_idem",
+        "event_type": "charge.paid",
+        "data": {"app_order_id": "ord_idem", "amount": 50_000},
+    }
+    raw = json.dumps(payload).encode()
+    ts = str(int(datetime.now(timezone.utc).timestamp()))
+    headers = {
+        "X-JagoaiPay-Signature": _sign(raw, ts),
+        "X-JagoaiPay-Timestamp": ts,
+        "Content-Type": "application/json",
+    }
+
+    before = client.get(f"{API}/balance", headers=_auth(token)).json()["data"]["earned"]
+    client.post(f"{API}/webhooks/jagoai-pay", content=raw, headers=headers)
+    mid = client.get(f"{API}/balance", headers=_auth(token)).json()["data"]["earned"]
+
+    r2 = client.post(f"{API}/webhooks/jagoai-pay", content=raw, headers=headers)
+    assert r2.json().get("duplicate") is True
+
+    after = client.get(f"{API}/balance", headers=_auth(token)).json()["data"]["earned"]
+    assert mid > before
+    assert after == mid, "webhook duplikat menambah saldo lagi"
+
+
+def test_webhook_amount_mismatch_goes_to_review(client, creator):
+    token, handle = creator
+    client.post(
+        f"{API}/donations",
+        json={"handle": handle, "amount": 30_000, "supporter_name": "Yoga"},
+        headers={"X-Idempotency-Key": "ord_mismatch"},
+    )
+    payload = {
+        "event_id": "evt_mismatch",
+        "event_type": "charge.paid",
+        "data": {"app_order_id": "ord_mismatch", "amount": 10_000},  # kurang
+    }
+    raw = json.dumps(payload).encode()
+    ts = str(int(datetime.now(timezone.utc).timestamp()))
+    r = client.post(
+        f"{API}/webhooks/jagoai-pay",
+        content=raw,
+        headers={
+            "X-JagoaiPay-Signature": _sign(raw, ts),
+            "X-JagoaiPay-Timestamp": ts,
+            "Content-Type": "application/json",
+        },
+    )
+    assert r.json()["status"] == "review"
+
+
+def test_payout_below_minimum(client, creator):
+    token, _ = creator
+    r = client.post(
+        f"{API}/payouts",
+        json={"payout_account_id": "x", "amount": 1_000, "otp_code": "123456"},
+        headers=_auth(token),
+    )
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "BELOW_MINIMUM_PAYOUT"
+
+
+def test_payout_flow_and_balance_deduction(client, creator):
+    token, _ = creator
+
+    acc = client.post(
+        f"{API}/payout-accounts",
+        json={
+            "account_type": "bank",
+            "bank_code": "BCA",
+            "account_number": "882044719902",
+            "account_name": "Dimas Pratama",
+        },
+        headers=_auth(token),
+    )
+    assert acc.status_code == 201
+    acc_id = acc.json()["data"]["id"]
+
+    before = client.get(f"{API}/balance", headers=_auth(token)).json()["data"]
+    assert before["available"] >= 50_000
+
+    r = client.post(
+        f"{API}/payouts",
+        json={"payout_account_id": acc_id, "amount": 50_000, "otp_code": "123456"},
+        headers=_auth(token),
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["data"]["net_amount"] == 50_000 - 900
+
+    after = client.get(f"{API}/balance", headers=_auth(token)).json()["data"]
+    assert after["available"] == before["available"] - 50_000
+
+
+def test_payout_insufficient_balance(client, creator):
+    token, _ = creator
+    accounts = client.get(f"{API}/payout-accounts", headers=_auth(token)).json()["data"]
+    r = client.post(
+        f"{API}/payouts",
+        json={"payout_account_id": accounts[0]["id"], "amount": 99_000_000, "otp_code": "123456"},
+        headers=_auth(token),
+    )
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "INSUFFICIENT_BALANCE"
+
+
+def test_public_page_shows_totals(client, creator):
+    _, handle = creator
+    body = client.get(f"{API}/public/{handle}").json()["data"]
+    assert body["total_collected"] > 0
+    assert body["supporter_count"] >= 1
+    assert len(body["top_supporters"]) >= 1
+
+
+def test_analytics_summary(client, creator):
+    token, _ = creator
+    body = client.get(f"{API}/analytics/summary", headers=_auth(token)).json()["data"]
+    # Hanya transaksi terverifikasi yang dihitung: flow(100rb) + idempotent(50rb).
+    # Mismatch masuk review, jadi tidak termasuk.
+    assert body["total_transactions"] >= 2
+    assert body["total_earnings"] == 150_000
+    assert body["average_transaction"] > 0
+    assert len(body["by_hour"]) == 24
+
+
+def test_donation_history_pagination(client, creator):
+    token, _ = creator
+    body = client.get(f"{API}/donations?per_page=2", headers=_auth(token)).json()
+    assert len(body["data"]) == 2
+    assert body["meta"]["total"] >= 4
+
+
+def test_message_toggle_and_reply(client, creator):
+    token, _ = creator
+    rows = client.get(f"{API}/donations?status=verified", headers=_auth(token)).json()["data"]
+    target = next(d for d in rows if d["message"])
+
+    r = client.patch(
+        f"{API}/donations/{target['id']}/message",
+        json={"message_visible": False},
+        headers=_auth(token),
+    )
+    assert r.json()["data"]["message_visible"] is False
+
+    r = client.post(
+        f"{API}/donations/{target['id']}/reply",
+        json={"reply": "Makasih ya!"},
+        headers=_auth(token),
+    )
+    assert r.status_code == 200
+
+
+def test_overlay_tokens_created(client, creator):
+    token, _ = creator
+    rows = client.get(f"{API}/overlay-tokens", headers=_auth(token)).json()["data"]
+    kinds = {r["kind"] for r in rows}
+    assert {"alert", "goal", "top10", "recent", "qr"} == kinds
+    assert all(len(r["token"]) > 20 for r in rows)

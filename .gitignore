@@ -20,6 +20,13 @@ nul
 scripts/
 __pycache__/
 
+# Backend Python
+backend/.env
+backend/*.db
+backend/.venv/
+.pytest_cache/
+*.pyc
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -1,0 +1,169 @@
+"""Profil & pengaturan kreator (PRD F-11), plus halaman publik (F-03)."""
+from fastapi import APIRouter
+from sqlalchemy import select
+
+from ..deps import CurrentCreator, SessionDep
+from ..errors import NotFoundError, ValidationError
+from ..models import Creator, CreatorSettings, Donation, Goal
+from ..schemas import (
+    CreatorMe,
+    GoalOut,
+    MessageBrief,
+    PublicCreator,
+    SettingsOut,
+    SettingsUpdate,
+    SupporterBrief,
+)
+from ..services.fees import compute_fees
+
+router = APIRouter(tags=["creators"])
+
+
+def _settings_out(s: CreatorSettings) -> SettingsOut:
+    return SettingsOut(
+        min_donation_amount=s.min_donation_amount,
+        donate_button_text=s.donate_button_text,
+        show_total_collected=s.show_total_collected,
+        show_top_supporters=s.show_top_supporters,
+        show_messages=s.show_messages,
+        service_fee_borne_by=s.service_fee_borne_by,
+        gateway_fee_borne_by=s.gateway_fee_borne_by,
+        alert_duration_seconds=s.alert_duration_seconds,
+        overlay_theme=s.overlay_theme,
+        profanity_filter=s.profanity_filter,
+        banned_words=[w for w in (s.banned_words or "").split(",") if w],
+    )
+
+
+async def _get_settings(session, creator_id: str) -> CreatorSettings:
+    s = await session.scalar(
+        select(CreatorSettings).where(CreatorSettings.creator_id == creator_id)
+    )
+    if s is None:
+        s = CreatorSettings(creator_id=creator_id)
+        session.add(s)
+        await session.flush()
+    return s
+
+
+@router.get("/creators/me", response_model=dict)
+async def get_me(creator: CurrentCreator, session: SessionDep):
+    s = await _get_settings(session, creator.id)
+    return {
+        "data": CreatorMe(
+            id=creator.id,
+            handle=creator.handle,
+            display_name=creator.display_name,
+            bio=creator.bio,
+            avatar_url=creator.avatar_url,
+            email_verified=creator.email_verified_at is not None,
+            onboarded=creator.email_verified_at is not None,
+            settings=_settings_out(s),
+        ).model_dump()
+    }
+
+
+@router.patch("/creators/me", response_model=dict)
+async def update_me(creator: CurrentCreator, session: SessionDep, payload: dict):
+    allowed = {"display_name", "bio", "avatar_url"}
+    for key, value in payload.items():
+        if key in allowed:
+            setattr(creator, key, value)
+    await session.commit()
+    return {"data": {"id": creator.id, **{k: getattr(creator, k) for k in allowed}}}
+
+
+@router.patch("/creators/me/settings", response_model=dict)
+async def update_settings(creator: CurrentCreator, session: SessionDep, payload: SettingsUpdate):
+    s = await _get_settings(session, creator.id)
+
+    for key in ("service_fee_borne_by", "gateway_fee_borne_by"):
+        value = getattr(payload, key)
+        if value is not None and value not in ("creator", "supporter"):
+            raise ValidationError(f"{key} harus creator atau supporter", code="VALIDATION_ERROR")
+
+    data = payload.model_dump(exclude_unset=True)
+    banned = data.pop("banned_words", None)
+
+    for key, value in data.items():
+        if value is not None:
+            setattr(s, key, value)
+
+    if banned is not None:
+        s.banned_words = ",".join(banned)
+
+    await session.commit()
+    return {"data": _settings_out(s).model_dump()}
+
+
+# ------------------------------------------------------------------ publik
+@router.get("/public/{handle}", response_model=dict)
+async def public_page(handle: str, session: SessionDep):
+    creator = await session.scalar(
+        select(Creator).where(Creator.handle == handle, Creator.deleted_at.is_(None))
+    )
+    if creator is None:
+        raise NotFoundError("Kreator tidak ditemukan", code="CREATOR_NOT_FOUND")
+
+    s = await _get_settings(session, creator.id)
+
+    verified = (
+        await session.scalars(
+            select(Donation).where(
+                Donation.creator_id == creator.id,
+                Donation.status == "verified",
+                Donation.deleted_at.is_(None),
+            )
+        )
+    ).all()
+
+    total = sum(d.amount for d in verified)
+    names = {("Anonim" if d.is_anonymous else d.supporter_name) for d in verified}
+
+    goal_row = await session.scalar(
+        select(Goal).where(Goal.creator_id == creator.id, Goal.is_active.is_(True))
+    )
+    goal = None
+    if goal_row:
+        pct = round(total / goal_row.target_amount * 100, 1) if goal_row.target_amount else 0.0
+        goal = GoalOut(
+            title=goal_row.title,
+            target_amount=goal_row.target_amount,
+            current_amount=total,
+            percentage=min(pct, 100.0),
+        )
+
+    # Top supporters: agregasi per nama, anonim digabung.
+    agg: dict[str, dict] = {}
+    for d in verified:
+        name = "Anonim" if d.is_anonymous else d.supporter_name
+        row = agg.setdefault(name, {"name": name, "total": 0, "is_anonymous": d.is_anonymous})
+        row["total"] += d.amount
+    top = sorted(agg.values(), key=lambda r: r["total"], reverse=True)[:10]
+
+    recent = [
+        MessageBrief(
+            name="Anonim" if d.is_anonymous else d.supporter_name,
+            amount=d.amount,
+            message=d.message,
+            created_at=d.created_at,
+        )
+        for d in sorted(verified, key=lambda d: d.created_at, reverse=True)[:5]
+        if d.message_visible
+    ]
+
+    return {
+        "data": PublicCreator(
+            handle=creator.handle,
+            display_name=creator.display_name,
+            bio=creator.bio,
+            avatar_url=creator.avatar_url,
+            donate_button_text=s.donate_button_text,
+            min_donation_amount=s.min_donation_amount,
+            total_collected=total if s.show_total_collected else None,
+            supporter_count=len(names) if s.show_supporter_count else None,
+            goal=goal if s.show_total_collected else None,
+            top_supporters=[SupporterBrief(**r) for r in top] if s.show_top_supporters else [],
+            recent_messages=recent if s.show_messages else [],
+        ).model_dump()
+    }
