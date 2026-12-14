@@ -12,8 +12,9 @@ export default function RoleSwitcher() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
 
-  // Hidden on the overlay (must stay clean for OBS) and on the chooser itself.
-  if (pathname.startsWith('/overlay') || pathname === '/start') return null
+  // Hidden on the overlay (must stay clean for OBS), on the chooser itself,
+  // and on auth — kamu belum masuk, jadi belum ada peran untuk dipindah.
+  if (pathname.startsWith('/overlay') || pathname === '/start' || pathname === '/masuk') return null
 
   const items = [
     { to: `/${creator.handle}/tribe`, label: 'Halaman Donasi', sub: 'Sisi penonton', icon: Heart },
