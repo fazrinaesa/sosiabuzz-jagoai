@@ -12,7 +12,7 @@ import AdminOverlay from './pages/admin/AdminOverlay'
 import AdminAnalytics from './pages/admin/AdminAnalytics'
 import AdminSettings from './pages/admin/AdminSettings'
 import TribePage from './pages/viewer/TribePage'
-import SupportPage from './pages/viewer/SupportPage'
+import SupportPage from './pages/viewer/support'
 import ThankYouPage from './pages/viewer/ThankYouPage'
 import OverlayPage from './pages/OverlayPage'
 
