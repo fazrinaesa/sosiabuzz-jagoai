@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
-import { Routes, Route, Navigate, useParams } from 'react-router-dom'
+import { Routes, Route, useParams } from 'react-router-dom'
 import { StoreProvider } from './store/StoreContext'
 import CreatorLayout from './layouts/CreatorLayout'
 import RoleSwitcher from './components/RoleSwitcher'
 import LandingPage from './pages/LandingPage'
 import StartPage from './pages/StartPage'
+import ShortLinkPage, { NotFoundPage } from './pages/ShortLinkPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminDonations from './pages/admin/AdminDonations'
 import AdminSupporters from './pages/admin/AdminSupporters'
@@ -48,6 +49,9 @@ export default function App() {
         {/* Single entry point — pick a role */}
         <Route path="/start" element={<StartPage />} />
 
+        {/* Tautan pendek untuk bio / chat live */}
+        <Route path="/jagoai" element={<ShortLinkPage />} />
+
         {/* Creator console */}
         <Route path="/admin" element={<CreatorLayout />}>
           <Route index element={<AdminDashboard />} />
@@ -66,7 +70,8 @@ export default function App() {
         {/* OBS Browser Source */}
         <Route path="/overlay/:handle" element={<OverlayRoute />} />
 
-        <Route path="*" element={<Navigate to="/start" replace />} />
+        {/* 404 sungguhan — bukan diam-diam dilempar ke /start */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       <RoleSwitcher />
     </StoreProvider>

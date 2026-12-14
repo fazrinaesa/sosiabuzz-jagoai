@@ -6,6 +6,14 @@ export const MAX_MESSAGE = 250 // SociaBuzz memakai 250
 export const MAX_NAME = 40
 export const QUICK_AMOUNTS = [10_000, 25_000, 50_000, 100_000, 200_000]
 
+/** Chip saran pesan — dipendekkan agar 2 muat sebaris di layar 375px. */
+export const PRESET_MESSAGES = [
+  'Semangat live-nya! 🔥',
+  'Makasih ilmunya!',
+  'Traktir kopi ☕',
+  'Request bahas RAG',
+]
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 /**

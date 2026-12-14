@@ -1,13 +1,6 @@
 import { AlertCircle, Mail, MessageSquare, ShieldCheck, User, Wallet } from 'lucide-react'
 import { rupiah } from '../../../lib/format'
-import { MAX_MESSAGE, MAX_NAME, QUICK_AMOUNTS } from '../../../lib/donationRules'
-
-const PRESET_MESSAGES = [
-  'Semangat live-nya! 🔥',
-  'Makasih ilmunya!',
-  'Traktir kopi ☕',
-  'Request bahas RAG',
-]
+import { MAX_MESSAGE, MAX_NAME, PRESET_MESSAGES, QUICK_AMOUNTS } from '../../../lib/donationRules'
 
 export function FieldError({ children }) {
   if (!children) return null
