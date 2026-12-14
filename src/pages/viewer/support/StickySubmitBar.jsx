@@ -44,7 +44,7 @@ export default function StickySubmitBar({ amount, submitting, onSubmit }) {
           type="button"
           onClick={onSubmit}
           disabled={submitting}
-          className="btn-accent shrink-0 !px-5 !py-3 !text-[13.5px]"
+          className="btn-accent min-h-11 shrink-0 !px-5 !py-3 !text-[13.5px]"
         >
           {submitting ? (
             <>
@@ -58,7 +58,7 @@ export default function StickySubmitBar({ amount, submitting, onSubmit }) {
         </button>
       </div>
 
-      <p className="mx-auto flex max-w-lg items-center justify-center gap-1 pb-2 text-[10px] text-slate-400">
+      <p className="mx-auto flex max-w-lg items-center justify-center gap-1 pb-2 text-[10.5px] text-slate-500">
         <Lock className="h-2.5 w-2.5" /> Diproses aman oleh JagoAI Pay
       </p>
     </div>

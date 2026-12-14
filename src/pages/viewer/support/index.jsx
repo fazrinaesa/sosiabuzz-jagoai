@@ -117,7 +117,7 @@ export default function SupportPage() {
         <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-3">
           <Link
             to={`/${creatorHandle}/tribe`}
-            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100"
+            className="-ml-1 flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100"
             aria-label="Kembali"
           >
             <ChevronLeft className="h-5 w-5" />

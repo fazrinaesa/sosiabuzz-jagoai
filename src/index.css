@@ -114,6 +114,8 @@
   @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm
          text-slate-900 placeholder:text-slate-400 transition
          focus:border-jago-400 focus:outline-none focus:ring-4 focus:ring-jago-100;
+  /* Tap target minimum 44px — standar nyaman di layar sentuh. */
+  min-height: 2.75rem;
 }
 
 @utility label {

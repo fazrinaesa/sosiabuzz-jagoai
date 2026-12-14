@@ -39,7 +39,7 @@ export default function SummaryCard({ amount, submitting, submitError }) {
         )}
       </button>
 
-      <p className="mt-2.5 hidden items-center justify-center gap-1.5 text-[11px] text-slate-400 sm:flex">
+      <p className="mt-2.5 hidden items-center justify-center gap-1.5 text-[11px] text-slate-500 sm:flex">
         <Lock className="h-3 w-3" /> Pembayaran diproses aman oleh JagoAI Pay
       </p>
 

@@ -4,9 +4,9 @@ import { MAX_MESSAGE, MAX_NAME, QUICK_AMOUNTS } from '../../../lib/donationRules
 
 const PRESET_MESSAGES = [
   'Semangat live-nya! 🔥',
-  'Makasih ilmunya, bang!',
-  'Traktir kopi buat ngoding ☕',
-  'Request bahas RAG dong',
+  'Makasih ilmunya!',
+  'Traktir kopi ☕',
+  'Request bahas RAG',
 ]
 
 export function FieldError({ children }) {
@@ -86,13 +86,15 @@ export default function DonationForm({ creator, form, set, errors }) {
           aria-label="Pesan untuk kreator"
           className="input min-h-[84px] resize-y"
         />
+        {/* Chip ringkas: satu baris teks (emoji tidak jatuh sendiri),
+            tinggi tetap 44px agar nyaman disentuh. */}
         <div className="mt-2 flex flex-wrap gap-1.5">
           {PRESET_MESSAGES.map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => set({ message: p })}
-              className="rounded-full border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-jago-300 hover:bg-jago-50 hover:text-jago-700"
+              className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-600 transition hover:border-jago-300 hover:bg-jago-50 hover:text-jago-700"
             >
               {p}
             </button>
@@ -116,12 +118,12 @@ export default function DonationForm({ creator, form, set, errors }) {
         />
         <FieldError>{errors.name}</FieldError>
 
-        <label className="mt-2.5 flex cursor-pointer items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5">
+        <label className="mt-2.5 flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5">
           <input
             type="checkbox"
             checked={form.anonymous}
             onChange={(e) => set({ anonymous: e.target.checked })}
-            className="h-4 w-4 rounded border-slate-300 accent-jago-600"
+            className="h-5 w-5 rounded border-slate-300 accent-jago-600"
           />
           <span className="text-[12.5px] font-semibold text-slate-600">Anonim</span>
         </label>
@@ -140,16 +142,16 @@ export default function DonationForm({ creator, form, set, errors }) {
           className="input"
         />
         <FieldError>{errors.email}</FieldError>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
           Dipakai untuk bukti pembayaran dan menghubungimu jika ada kendala.
         </p>
 
-        <label className="mt-2.5 flex cursor-pointer items-start gap-2.5">
+        <label className="mt-2.5 flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-1 transition hover:bg-slate-50">
           <input
             type="checkbox"
             checked={form.hideEmail}
             onChange={(e) => set({ hideEmail: e.target.checked })}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-jago-600"
+            className="h-5 w-5 shrink-0 rounded border-slate-300 accent-jago-600"
           />
           <span className="text-[12px] leading-relaxed text-slate-600">
             Sembunyikan email saya dari {creator.displayName}
@@ -171,14 +173,14 @@ export default function DonationForm({ creator, form, set, errors }) {
         </div>
 
         <label
-          className="mt-3 flex cursor-pointer items-start gap-2.5"
+          className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl px-1 py-1 transition hover:bg-slate-50"
           data-invalid={!!errors.agreed}
         >
           <input
             type="checkbox"
             checked={form.agreed}
             onChange={(e) => set({ agreed: e.target.checked })}
-            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-jago-600"
+            className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-jago-600"
           />
           <span className="text-[11.5px] leading-relaxed text-slate-600">
             Dengan ini saya menyatakan transaksi ini murni dukungan saya untuk{' '}
@@ -189,14 +191,14 @@ export default function DonationForm({ creator, form, set, errors }) {
         <FieldError>{errors.agreed}</FieldError>
 
         <label
-          className="mt-2.5 flex cursor-pointer items-start gap-2.5"
+          className="mt-2.5 flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl px-1 py-1 transition hover:bg-slate-50"
           data-invalid={!!errors.isAdult}
         >
           <input
             type="checkbox"
             checked={form.isAdult}
             onChange={(e) => set({ isAdult: e.target.checked })}
-            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-jago-600"
+            className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-jago-600"
           />
           <span className="text-[11.5px] leading-relaxed text-slate-600">
             Saya berusia 18 tahun atau lebih
