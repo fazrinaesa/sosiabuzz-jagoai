@@ -36,7 +36,7 @@ function Card({ label, value, sub, icon: Icon, tone }) {
   )
 }
 
-export default function AdminBalance() {
+export default function CreatorBalance() {
   const { balance, payouts, payoutAccounts, createPayout } = useStore()
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState('')
@@ -191,6 +191,18 @@ export default function AdminBalance() {
             <h2 className="text-sm font-extrabold text-slate-900">Rekening tujuan</h2>
           </div>
           <div className="divide-y divide-slate-100">
+            {payoutAccounts.length === 0 && (
+              <div className="px-5 py-6 text-center">
+                <Building2 className="mx-auto h-5 w-5 text-slate-300" />
+                <p className="mt-2 text-[12px] font-bold text-slate-700">Belum ada rekening</p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                  Tambahkan rekening dulu sebelum mencairkan dana.
+                </p>
+                <a href="/kreator/pengaturan" className="btn-soft mt-2.5 !py-1.5 !text-[11.5px]">
+                  Tambah rekening
+                </a>
+              </div>
+            )}
             {payoutAccounts.map((a) => (
               <div key={a.id} className="flex items-start gap-3 px-5 py-3.5">
                 <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
@@ -287,7 +299,7 @@ export default function AdminBalance() {
                     Tambahkan rekening dulu sebelum mencairkan dana.
                   </p>
                   <a
-                    href="/admin/pengaturan"
+                    href="/kreator/pengaturan"
                     className="btn-soft mt-2.5 !py-1.5 !text-[11.5px]"
                   >
                     Tambah rekening

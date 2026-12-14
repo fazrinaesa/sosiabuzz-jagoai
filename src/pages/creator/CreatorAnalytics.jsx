@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Download, TrendingUp, Clock, Users, Wallet } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { REVENUE_SERIES } from '../../lib/mockData'
@@ -6,7 +6,7 @@ import { rupiah, numberID, timeAgo } from '../../lib/format'
 import RevenueChart from '../../components/RevenueChart'
 import Avatar from '../../components/Avatar'
 
-export default function AdminAnalytics() {
+export default function CreatorAnalytics() {
   const { donations, stats } = useStore()
 
   const byMethod = useMemo(() => {
@@ -38,6 +38,28 @@ export default function AdminAnalytics() {
   const maxHour = Math.max(...byHour.map((b) => b.value), 1)
   const totalMethod = byMethod.reduce((s, [, v]) => s + v, 0) || 1
 
+  // Batas 14 hari dihitung sekali saat mount lewat useState initializer —
+  // `new Date()` di dalam useMemo dianggap impur oleh react/purity.
+  const [since14d] = useState(() => {
+    const d = new Date()
+    d.setHours(0, 0, 0, 0)
+    d.setDate(d.getDate() - 13)
+    return d.getTime()
+  })
+
+  // Total 14 hari harus dari dukungan terverifikasi, bukan seri statis — kalau
+  // tidak, angkanya tidak pernah cocok dengan tabel & saldo di halaman lain.
+  const total14d = useMemo(
+    () =>
+      donations
+        .filter(
+          (d) =>
+            d.status === 'verified' && new Date(d.paidAt ?? d.createdAt).getTime() >= since14d,
+        )
+        .reduce((s, d) => s + d.amount, 0),
+    [donations, since14d],
+  )
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -54,7 +76,7 @@ export default function AdminAnalytics() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: 'Total 14 hari', value: rupiah(REVENUE_SERIES.reduce((s, d) => s + d.value, 0)), icon: TrendingUp },
+          { label: 'Total 14 hari', value: rupiah(total14d), icon: TrendingUp },
           { label: 'Donasi terverifikasi', value: numberID(stats.count), icon: Wallet },
           { label: 'Rata-rata donasi', value: rupiah(stats.avg), icon: Clock },
           { label: 'Pendukung unik', value: numberID(stats.uniqueSupporters), icon: Users },
@@ -108,13 +130,16 @@ export default function AdminAnalytics() {
         <div className="card p-5">
           <h2 className="text-sm font-extrabold text-slate-900">Jam ramai dukungan</h2>
           <p className="mb-5 text-[12px] text-slate-500">Distribusi per 3 jam</p>
-          <div className="flex h-40 items-end gap-2">
+          <div className="flex items-end gap-2">
             {byHour.map((b) => (
               <div key={b.label} className="group flex flex-1 flex-col items-center gap-2">
-                <div className="relative flex w-full flex-1 items-end">
+                {/* Tinggi bar dihitung dari container ber-tinggi tetap. Sebelumnya
+                    `flex-1` di dalam `h-40` menghasilkan tinggi 0. */}
+                <div className="relative flex h-32 w-full items-end">
                   <div
                     className="w-full rounded-t-lg bg-gradient-to-t from-jago-200 to-jago-500 transition-all group-hover:from-jago-300 group-hover:to-jago-600"
                     style={{ height: `${Math.max((b.value / maxHour) * 100, 3)}%` }}
+                    title={rupiah(b.value)}
                   />
                 </div>
                 <span className="text-[10px] font-semibold text-slate-400">{b.label}</span>

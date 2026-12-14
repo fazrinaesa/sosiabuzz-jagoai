@@ -17,7 +17,7 @@ export default function RoleSwitcher() {
 
   const items = [
     { to: `/${creator.handle}/tribe`, label: 'Halaman Donasi', sub: 'Sisi penonton', icon: Heart },
-    { to: '/admin', label: 'Dashboard Kreator', sub: 'Sisi kreator', icon: LayoutDashboard },
+    { to: '/kreator', label: 'Dashboard Kreator', sub: 'Sisi kreator', icon: LayoutDashboard },
     {
       to: `/overlay/${creator.handle}`,
       label: 'Overlay OBS',
@@ -28,11 +28,11 @@ export default function RoleSwitcher() {
   ]
 
   const current = items.find((i) =>
-    i.to === '/admin' ? pathname.startsWith('/admin') : pathname === i.to,
+    i.to === '/kreator' ? pathname.startsWith('/kreator') : pathname === i.to,
   )
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2 print:hidden">
+    <div className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center gap-2 print:hidden">
       {open && (
         <div className="w-[248px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lift animate-float-in">
           <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-2.5">
@@ -86,6 +86,8 @@ export default function RoleSwitcher() {
         </div>
       )}
 
+      {/* Dijangkarkan ke bawah-tengah, bukan kanan-bawah: di halaman dengan
+          tabel lebar, pojok kanan menutupi kolom Aksi. */}
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 rounded-full bg-slate-900 px-3.5 py-2.5 text-[12px] font-bold text-white shadow-lift transition hover:bg-slate-800"

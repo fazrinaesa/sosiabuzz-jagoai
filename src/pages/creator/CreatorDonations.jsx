@@ -28,7 +28,7 @@ const TABS = [
   { id: 'expired', label: 'Kedaluwarsa' },
 ]
 
-export default function AdminDonations() {
+export default function CreatorDonations() {
   const { donations, verify, reject, replay, toggleMessage, replyMessage } = useStore()
   const [tab, setTab] = useState('all')
   const [q, setQ] = useState('')
@@ -143,7 +143,14 @@ export default function AdminDonations() {
                       <Avatar name={d.name} size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-bold text-slate-900">{d.name}</p>
-                        <p className="font-mono text-[10.5px] text-slate-400">{d.id}</p>
+                        {/* UUID penuh membuat baris membungkus — tampilkan 8
+                            karakter pertama, sisanya di tooltip. */}
+                        <p
+                          className="truncate font-mono text-[10.5px] text-slate-400"
+                          title={d.id}
+                        >
+                          #{d.id.slice(0, 8)}
+                        </p>
                       </div>
                     </div>
                   </td>

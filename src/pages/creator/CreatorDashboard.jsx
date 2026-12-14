@@ -56,7 +56,7 @@ function StatCard({ label, value, sub, icon: Icon, trend, tone = 'jago' }) {
   )
 }
 
-export default function AdminDashboard() {
+export default function CreatorDashboard() {
   const { donations, stats, creator, topSupporters, verify, reject } = useStore()
   const [copied, setCopied] = useState(false)
 
@@ -87,10 +87,12 @@ export default function AdminDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-[12px] font-bold text-red-600">
-            <span className="h-2 w-2 animate-pulse-ring rounded-full bg-live" />
-            LIVE · {numberID(creator.liveViewers)} penonton
-          </span>
+          {creator.isLive && (
+            <span className="flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-[12px] font-bold text-red-600">
+              <span className="h-2 w-2 animate-pulse-ring rounded-full bg-live" />
+              LIVE · {numberID(creator.liveViewers ?? 0)} penonton
+            </span>
+          )}
         </div>
       </div>
 
@@ -156,7 +158,7 @@ export default function AdminDashboard() {
                 <h2 className="text-sm font-extrabold text-slate-900">Nilai dukungan</h2>
                 <p className="text-[12px] text-slate-500">14 hari terakhir</p>
               </div>
-              <Link to="/admin/analitik" className="btn-soft !py-1.5 !text-[12px]">
+              <Link to="/kreator/analitik" className="btn-soft !py-1.5 !text-[12px]">
                 Detail
               </Link>
             </div>
@@ -167,7 +169,7 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <h2 className="text-sm font-extrabold text-slate-900">Donasi terbaru</h2>
               <Link
-                to="/admin/donasi"
+                to="/kreator/donasi"
                 className="text-[12px] font-bold text-jago-600 hover:text-jago-700"
               >
                 Lihat semua →

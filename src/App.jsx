@@ -1,19 +1,19 @@
 import { useEffect } from 'react'
-import { Routes, Route, Navigate, useParams } from 'react-router-dom'
+import { Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom'
 import { StoreProvider } from './store/StoreContext'
 import CreatorLayout from './layouts/CreatorLayout'
 import RoleSwitcher from './components/RoleSwitcher'
 import LandingPage from './pages/LandingPage'
 import StartPage from './pages/StartPage'
 import LoginPage from './pages/LoginPage'
-import AdminDashboard from './pages/admin/AdminDashboard'
-import AdminDonations from './pages/admin/AdminDonations'
-import AdminSupporters from './pages/admin/AdminSupporters'
-import AdminOverlay from './pages/admin/AdminOverlay'
-import AdminAnalytics from './pages/admin/AdminAnalytics'
-import AdminSettings from './pages/admin/AdminSettings'
-import AdminBalance from './pages/admin/AdminBalance'
-import AdminGoal from './pages/admin/AdminGoal'
+import CreatorDashboard from './pages/creator/CreatorDashboard'
+import CreatorDonations from './pages/creator/CreatorDonations'
+import CreatorSupporters from './pages/creator/CreatorSupporters'
+import CreatorOverlay from './pages/creator/CreatorOverlay'
+import CreatorAnalytics from './pages/creator/CreatorAnalytics'
+import CreatorSettings from './pages/creator/CreatorSettings'
+import CreatorBalance from './pages/creator/CreatorBalance'
+import CreatorGoal from './pages/creator/CreatorGoal'
 import TribePage from './pages/viewer/TribePage'
 import SupportPage from './pages/viewer/SupportPage'
 import OverlayPage from './pages/OverlayPage'
@@ -31,6 +31,12 @@ function OverlayRoute() {
     }
   }, [])
   return <OverlayPage />
+}
+
+/** Alias lama: /admin/* → /kreator/*, sub-path dipertahankan. */
+function LegacyAdminRedirect() {
+  const { pathname, search } = useLocation()
+  return <Navigate to={pathname.replace(/^\/admin/, '/kreator') + search} replace />
 }
 
 function ScrollToTop() {
@@ -52,16 +58,18 @@ export default function App() {
         <Route path="/start" element={<StartPage />} />
         <Route path="/masuk" element={<LoginPage />} />
 
-        {/* Creator console */}
-        <Route path="/admin" element={<CreatorLayout />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="donasi" element={<AdminDonations />} />
-          <Route path="pendukung" element={<AdminSupporters />} />
-          <Route path="saldo" element={<AdminBalance />} />
-          <Route path="target" element={<AdminGoal />} />
-          <Route path="overlay" element={<AdminOverlay />} />
-          <Route path="analitik" element={<AdminAnalytics />} />
-          <Route path="pengaturan" element={<AdminSettings />} />
+        {/* Creator console. Path lama /admin dialihkan agar tautan yang
+            sudah beredar tidak berakhir di halaman pemilih peran. */}
+        <Route path="/admin/*" element={<LegacyAdminRedirect />} />
+        <Route path="/kreator" element={<CreatorLayout />}>
+          <Route index element={<CreatorDashboard />} />
+          <Route path="donasi" element={<CreatorDonations />} />
+          <Route path="pendukung" element={<CreatorSupporters />} />
+          <Route path="saldo" element={<CreatorBalance />} />
+          <Route path="target" element={<CreatorGoal />} />
+          <Route path="overlay" element={<CreatorOverlay />} />
+          <Route path="analitik" element={<CreatorAnalytics />} />
+          <Route path="pengaturan" element={<CreatorSettings />} />
         </Route>
 
         {/* Public / viewer */}

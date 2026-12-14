@@ -81,12 +81,20 @@ export const toSettingsPayload = (patch) => {
   )
 }
 
+/**
+ * Backend belum punya fitur status live, jadi jangan mengarang angka.
+ * `isLive: false` membuat indikator LIVE tidak tampil di console maupun
+ * halaman publik — lebih baik diam daripada menampilkan "NaN penonton".
+ */
 export const mapCreator = (me) => ({
   handle: me.handle,
   displayName: me.display_name,
   bio: me.bio,
   avatarUrl: me.avatar_url,
   verified: me.email_verified,
+  isLive: false,
+  liveViewers: 0,
+  followers: 0,
   settings: mapSettings(me.settings),
 })
 

@@ -3,7 +3,7 @@ import { Target, Save, Check, Eye, EyeOff, TrendingUp, ExternalLink } from 'luci
 import { useStore } from '../../store/StoreContext'
 import { rupiah, percent } from '../../lib/format'
 
-export default function AdminGoal() {
+export default function CreatorGoal() {
   const { goal, donations, updateGoal, creator } = useStore()
   const [saved, setSaved] = useState(false)
 

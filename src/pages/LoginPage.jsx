@@ -20,7 +20,7 @@ export default function LoginPage() {
     try {
       if (tab === 'login') {
         await auth.login(form.email, form.password)
-        navigate('/admin')
+        navigate('/kreator')
       } else {
         await auth.register(form.email, form.password, form.name)
         setNotice({
@@ -49,7 +49,7 @@ export default function LoginPage() {
             </code>{' '}
             di file <code className="text-[11px] text-amber-300">.env</code> lalu restart dev server.
           </p>
-          <Link to="/admin" className="btn-primary mt-5 w-full justify-center">
+          <Link to="/kreator" className="btn-primary mt-5 w-full justify-center">
             Masuk ke console demo
           </Link>
         </div>

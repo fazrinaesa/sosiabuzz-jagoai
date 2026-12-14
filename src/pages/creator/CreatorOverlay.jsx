@@ -15,7 +15,7 @@ import { OVERLAY_THEMES } from '../../lib/mockData'
 import { AlertCard } from '../OverlayPage'
 import OverlayGuide from './OverlayGuide'
 
-export default function AdminOverlay() {
+export default function CreatorOverlay() {
   const { creator, settings, updateSettings, verify, donations } = useStore()
   const [copied, setCopied] = useState(false)
   const [tab, setTab] = useState('setup')

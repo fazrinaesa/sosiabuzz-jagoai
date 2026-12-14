@@ -43,7 +43,7 @@ function Toggle({ checked, onChange, label, description }) {
   )
 }
 
-export default function AdminSettings() {
+export default function CreatorSettings() {
   const { creator, settings, updateSettings, reset } = useStore()
   const [saved, setSaved] = useState(false)
 

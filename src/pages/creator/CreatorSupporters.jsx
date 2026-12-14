@@ -4,7 +4,7 @@ import { useStore } from '../../store/StoreContext'
 import { rupiah, timeAgo, numberID } from '../../lib/format'
 import Avatar from '../../components/Avatar'
 
-export default function AdminSupporters() {
+export default function CreatorSupporters() {
   const { donations, topSupporters, blockedSupporters, toggleBlockSupporter } = useStore()
   const [q, setQ] = useState('')
 

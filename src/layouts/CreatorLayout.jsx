@@ -21,14 +21,14 @@ import { useStore } from '../store/StoreContext'
 import { rupiah } from '../lib/format'
 
 const NAV = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/admin/donasi', label: 'Donasi', icon: Wallet },
-  { to: '/admin/pendukung', label: 'Pendukung', icon: Users },
-  { to: '/admin/saldo', label: 'Saldo', icon: Banknote },
-  { to: '/admin/target', label: 'Target', icon: Target },
-  { to: '/admin/overlay', label: 'Overlay Live', icon: MonitorPlay },
-  { to: '/admin/analitik', label: 'Analitik', icon: BarChart3 },
-  { to: '/admin/pengaturan', label: 'Pengaturan', icon: Settings },
+  { to: '/kreator', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/kreator/donasi', label: 'Donasi', icon: Wallet },
+  { to: '/kreator/pendukung', label: 'Pendukung', icon: Users },
+  { to: '/kreator/saldo', label: 'Saldo', icon: Banknote },
+  { to: '/kreator/target', label: 'Target', icon: Target },
+  { to: '/kreator/overlay', label: 'Overlay Live', icon: MonitorPlay },
+  { to: '/kreator/analitik', label: 'Analitik', icon: BarChart3 },
+  { to: '/kreator/pengaturan', label: 'Pengaturan', icon: Settings },
 ]
 
 export default function CreatorLayout() {
@@ -76,7 +76,7 @@ export default function CreatorLayout() {
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
-        <Link to="/admin" className="flex items-center gap-2">
+        <Link to="/kreator" className="flex items-center gap-2">
           <Logo />
         </Link>
         <span className="ml-auto flex items-center gap-2 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
@@ -120,7 +120,7 @@ export default function CreatorLayout() {
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
               <Link
-                to="/admin/overlay"
+                to="/kreator/overlay"
                 className="flex items-center justify-between rounded-xl border border-dashed border-slate-200 px-3 py-2.5 text-[12px] font-bold text-slate-600 transition hover:bg-slate-50"
               >
                 <span className="flex items-center gap-1.5">
@@ -144,7 +144,9 @@ export default function CreatorLayout() {
         )}
 
         {/* Main */}
-        <main className="min-w-0 flex-1 pb-16">
+        {/* pb-24 memberi ruang untuk tombol "Pindah peran" yang melayang di
+            bawah-tengah, agar tidak menutupi konten terakhir halaman. */}
+        <main className="min-w-0 flex-1 pb-24">
           <header className="sticky top-0 z-20 hidden border-b border-slate-200 bg-white/80 px-8 py-3.5 backdrop-blur lg:block">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-400">
