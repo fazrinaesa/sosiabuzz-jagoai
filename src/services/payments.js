@@ -135,6 +135,18 @@ function demoCharge({ orderId, amount }) {
   })
 }
 
-function demoStatus() {
-  return Promise.resolve({ status: STATUS.PAID, demo: true })
+/**
+ * Simulasi progres status supaya jalur polling benar-benar teruji:
+ * PENDING (2x) → PAID. Tanpa ini halaman hasil selalu melompat ke "berhasil"
+ * dan keadaan menunggu tidak pernah terlihat.
+ */
+const demoPolls = new Map()
+
+function demoStatus(payId) {
+  const n = (demoPolls.get(payId) ?? 0) + 1
+  demoPolls.set(payId, n)
+  return Promise.resolve({
+    status: n >= 2 ? STATUS.PAID : STATUS.PENDING,
+    demo: true,
+  })
 }

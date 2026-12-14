@@ -33,12 +33,12 @@ export default function ThankYouPage() {
   const demo = params.get('demo') === '1'
 
   const [summary] = useState(readSummary)
-  const [status, setStatus] = useState(demo ? STATUS.PAID : STATUS.PENDING)
+  const [status, setStatus] = useState(STATUS.PENDING)
   const [error, setError] = useState(null)
 
   // Poll status pembayaran sampai final.
   useEffect(() => {
-    if (demo || !payId || isFinalStatus(status)) return
+    if (!payId || isFinalStatus(status)) return
 
     let cancelled = false
     let timer
@@ -65,7 +65,7 @@ export default function ThankYouPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [payId, status, demo])
+  }, [payId, status])
 
   const view = useMemo(() => {
     switch (status) {
