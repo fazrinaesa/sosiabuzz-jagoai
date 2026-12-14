@@ -13,6 +13,7 @@ import AdminAnalytics from './pages/admin/AdminAnalytics'
 import AdminSettings from './pages/admin/AdminSettings'
 import TribePage from './pages/viewer/TribePage'
 import SupportPage from './pages/viewer/SupportPage'
+import ThankYouPage from './pages/viewer/ThankYouPage'
 import OverlayPage from './pages/OverlayPage'
 
 /** Overlay route — forces a transparent body for OBS Browser Source. */
@@ -60,6 +61,7 @@ export default function App() {
         {/* Public / viewer */}
         <Route path="/:handle/tribe" element={<TribePage />} />
         <Route path="/:handle/support" element={<SupportPage />} />
+        <Route path="/:handle/thank-you" element={<ThankYouPage />} />
 
         {/* OBS Browser Source */}
         <Route path="/overlay/:handle" element={<OverlayRoute />} />

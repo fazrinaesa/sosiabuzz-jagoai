@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Environment — jangan pernah commit kunci API
+.env
+.env.*
+!.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
