@@ -22,7 +22,12 @@ export default function SummaryCard({ amount, submitting, submitError }) {
         </div>
       )}
 
-      <button type="submit" disabled={submitting} className="btn-accent mt-4 w-full !py-3.5 !text-[14.5px]">
+      {/* Di layar kecil tombol ini digantikan StickySubmitBar supaya tidak dobel. */}
+      <button
+        type="submit"
+        disabled={submitting}
+        className="btn-accent mt-4 hidden w-full !py-3.5 !text-[14.5px] sm:inline-flex"
+      >
         {submitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" /> Memproses…
@@ -34,7 +39,7 @@ export default function SummaryCard({ amount, submitting, submitError }) {
         )}
       </button>
 
-      <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
+      <p className="mt-2.5 hidden items-center justify-center gap-1.5 text-[11px] text-slate-400 sm:flex">
         <Lock className="h-3 w-3" /> Pembayaran diproses aman oleh JagoAI Pay
       </p>
 

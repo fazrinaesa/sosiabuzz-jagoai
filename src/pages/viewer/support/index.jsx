@@ -7,6 +7,7 @@ import { createCharge, PaymentError } from '../../../services/payments'
 import Avatar from '../../../components/Avatar'
 import DonationForm from './DonationForm'
 import SummaryCard from './SummaryCard'
+import StickySubmitBar from './StickySubmitBar'
 
 const INITIAL = {
   amount: 10_000,
@@ -128,7 +129,8 @@ export default function SupportPage() {
         </div>
       </header>
 
-      <form onSubmit={submit} className="mx-auto max-w-lg px-4 py-5" noValidate>
+      {/* pb-28 = ruang untuk StickySubmitBar di layar kecil. */}
+      <form onSubmit={submit} className="mx-auto max-w-lg px-4 py-5 pb-28 sm:pb-5" noValidate>
         <div className="mb-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
           <Avatar name={creator.displayName} emoji={creator.avatarEmoji} size="md" />
           <div className="min-w-0 flex-1">
@@ -146,6 +148,12 @@ export default function SupportPage() {
           <SummaryCard amount={form.amount} submitting={submitting} submitError={submitError} />
         </div>
       </form>
+
+      {/* Hanya di layar kecil: tombol bayar selalu dalam jangkauan jempol.
+          onSubmit dipanggil langsung karena bar ini di luar <form>. */}
+      <div className="sm:hidden">
+        <StickySubmitBar amount={form.amount} submitting={submitting} onSubmit={submit} />
+      </div>
     </div>
   )
 }

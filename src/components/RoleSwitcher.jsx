@@ -12,8 +12,12 @@ export default function RoleSwitcher() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
 
-  // Hidden on the overlay (must stay clean for OBS) and on the chooser itself.
-  if (pathname.startsWith('/overlay') || pathname === '/start') return null
+  // Disembunyikan di overlay (harus bersih untuk OBS), di halaman pemilih
+  // peran, dan di form donasi (ada StickySubmitBar — jangan sampai menutupi
+  // tombol bayar yang justru paling penting di sana).
+  if (pathname.startsWith('/overlay') || pathname === '/start' || /\/support$/.test(pathname)) {
+    return null
+  }
 
   const items = [
     { to: `/${creator.handle}/tribe`, label: 'Halaman Donasi', sub: 'Sisi penonton', icon: Heart },
