@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "mock": "node --env-file-if-exists=.env server/index.js",
+    "dev:all": "node --env-file-if-exists=.env server/index.js & vite"
   },
   "dependencies": {
     "lucide-react": "^1.89.0",

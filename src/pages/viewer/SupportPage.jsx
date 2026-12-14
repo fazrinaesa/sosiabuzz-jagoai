@@ -89,6 +89,7 @@ export default function SupportPage() {
     setSubmitting(true)
     try {
       const orderId = `don_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+      const returnUrl = `${window.location.origin}/${creatorHandle}/thank-you?payId=PAYID`
       const charge = await createCharge({
         orderId,
         amount,
@@ -98,6 +99,7 @@ export default function SupportPage() {
         isAnonymous: anonymous,
         hideEmail,
         creatorHandle,
+        returnUrl,
       })
 
       // Simpan ringkasan supaya halaman hasil bisa menampilkannya
@@ -116,6 +118,7 @@ export default function SupportPage() {
       if (charge.checkoutUrl) {
         // Halaman bayar JagoAI Pay mengirim X-Frame-Options: SAMEORIGIN,
         // jadi tidak bisa di-iframe — kita alihkan tab sepenuhnya.
+        // `PAYID` diganti backend dengan payId asli saat kembali.
         window.location.href = charge.checkoutUrl
         return
       }

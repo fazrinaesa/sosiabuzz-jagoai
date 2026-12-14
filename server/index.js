@@ -1,0 +1,289 @@
+/**
+ * Backend mock SosiaBuzz — untuk membuka blocker QR asli.
+ *
+ * Dua mode, dipilih otomatis:
+ *
+ *   LIVE  — kalau JAGOAI_PAY_KEY ada di .env. Backend meneruskan ke
+ *           pay.jagoai.dev dan mengembalikan checkoutUrl asli.
+ *   MOCK  — kalau tidak ada key. Backend membuat halaman QRIS lokal supaya
+ *           alur UI bisa diuji penuh tanpa menyentuh uang.
+ *
+ * Jalankan: npm run mock
+ */
+
+import { createServer } from 'node:http'
+import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const ROOT = dirname(fileURLToPath(import.meta.url))
+const PORT = Number(process.env.MOCK_PORT ?? 4000)
+const JAGOAI_PAY_URL = process.env.JAGOAI_PAY_URL ?? 'https://pay.jagoai.dev'
+const JAGOAI_PAY_KEY = process.env.JAGOAI_PAY_KEY ?? ''
+const LIVE = Boolean(JAGOAI_PAY_KEY)
+
+/** @type {Map<string, {payId:string, orderId:string, amount:number, status:string, createdAt:number, expiresAt:number, meta:object, demo:boolean}>} */
+const charges = new Map()
+
+const now = () => Date.now()
+const id = (prefix) => `${prefix}_${randomBytes(6).toString('hex')}`
+
+/* ------------------------------------------------------------------ */
+/* Util                                                                */
+/* ------------------------------------------------------------------ */
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+}
+
+const json = (res, code, body) => {
+  res.writeHead(code, { ...CORS, 'Content-Type': 'application/json' })
+  res.end(JSON.stringify(body))
+}
+
+const fail = (res, code, errorCode, message) =>
+  json(res, code, { error: { code: errorCode, message } })
+
+const readBody = (req) =>
+  new Promise((resolve, reject) => {
+    let raw = ''
+    req.on('data', (c) => {
+      raw += c
+      if (raw.length > 1_000_000) req.destroy()
+    })
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {})
+      } catch {
+        reject(new Error('invalid_json'))
+      }
+    })
+    req.on('error', reject)
+  })
+
+const isExpired = (c) => now() > c.expiresAt
+
+/* ------------------------------------------------------------------ */
+/* POST /donations                                                     */
+/* ------------------------------------------------------------------ */
+
+async function createDonation(req, res) {
+  const body = await readBody(req)
+  const { orderId, amount, name, email, message, creatorHandle, returnUrl } = body ?? {}
+
+  if (!orderId || typeof orderId !== 'string') {
+    return fail(res, 400, 'validation', 'orderId wajib diisi')
+  }
+  if (!Number.isInteger(amount) || amount < 10_000) {
+    return fail(res, 400, 'validation', 'amount harus bilangan bulat minimal 10000')
+  }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    return fail(res, 400, 'validation', 'email tidak valid')
+  }
+
+  // Idempoten: orderId sama → tagihan sama
+  for (const c of charges.values()) {
+    if (c.orderId === orderId) {
+      return json(res, 200, publicCharge(c))
+    }
+  }
+
+  if (LIVE) {
+    const upstream = await fetch(`${JAGOAI_PAY_URL}/api/jagoai-pay/v1/charges`, {
+      method: 'POST',
+      headers: { 'X-JagoaiPay-Key': JAGOAI_PAY_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        appOrderId: orderId,
+        amount,
+        channel: 'auto',
+        description: `Dukungan untuk ${creatorHandle ?? 'kreator'}`,
+        customer: { name, email },
+        metadata: { orderId, message },
+        expiresInSeconds: 900,
+      }),
+    })
+
+    const data = await upstream.json().catch(() => ({}))
+
+    if (!upstream.ok) {
+      const code = data?.error?.code ?? 'gateway_down'
+      console.error('[LIVE] JagoAI Pay menolak:', code, data?.error?.message)
+      return fail(res, upstream.status === 401 ? 500 : 502, code, data?.error?.message ?? 'Gateway gagal')
+    }
+
+    const charge = {
+      payId: data.payId,
+      orderId,
+      amount,
+      status: data.status ?? 'PENDING',
+      createdAt: now(),
+      expiresAt: new Date(data.expiresAt ?? now() + 900_000).getTime(),
+      meta: { name, email, message },
+      checkoutUrl: data.checkoutUrl,
+      demo: false,
+    }
+    charges.set(charge.payId, charge)
+    console.log(`[LIVE] ${orderId} → ${charge.payId}`)
+    return json(res, 201, publicCharge(charge))
+  }
+
+  // MOCK
+  const payId = id('pym')
+  const charge = {
+    payId,
+    orderId,
+    amount,
+    status: 'PENDING',
+    createdAt: now(),
+    expiresAt: now() + 15 * 60_000,
+    meta: { name, email, message },
+    checkoutUrl: `http://localhost:${PORT}/pay/${payId}`,
+    returnUrl: (returnUrl ?? '').replace('PAYID', payId),
+    demo: true,
+  }
+  charges.set(payId, charge)
+  console.log(`[MOCK] ${orderId} → ${payId} (Rp${amount.toLocaleString('id-ID')})`)
+  return json(res, 201, publicCharge(charge))
+}
+
+const publicCharge = (c) => ({
+  payId: c.payId,
+  checkoutUrl: c.checkoutUrl,
+  status: isExpired(c) && c.status === 'PENDING' ? 'EXPIRED' : c.status,
+  amount: c.amount,
+  expiresAt: new Date(c.expiresAt).toISOString(),
+  demo: c.demo,
+})
+
+/* ------------------------------------------------------------------ */
+/* GET /donations/:payId                                               */
+/* ------------------------------------------------------------------ */
+
+function getDonation(res, payId) {
+  const c = charges.get(payId)
+  if (!c) return fail(res, 404, 'not_found', 'Tagihan tidak ditemukan')
+  if (isExpired(c) && c.status === 'PENDING') c.status = 'EXPIRED'
+  return json(res, 200, {
+    payId: c.payId,
+    status: c.status,
+    amount: c.amount,
+    paidAt: c.paidAt ?? null,
+  })
+}
+
+/* ------------------------------------------------------------------ */
+/* POST /donations/:payId/pay  — simulasi tombol "saya sudah bayar"    */
+/* ------------------------------------------------------------------ */
+
+function simulatePay(res, payId) {
+  const c = charges.get(payId)
+  if (!c) return fail(res, 404, 'not_found', 'Tagihan tidak ditemukan')
+  if (c.status !== 'PENDING') return json(res, 200, { payId, status: c.status })
+
+  c.status = 'PAID'
+  c.paidAt = new Date().toISOString()
+  console.log(`[MOCK] ${c.payId} → PAID`)
+
+  // Kirim webhook ke backend sendiri, meniru charge.paid dari JagoAI Pay.
+  fireWebhook(c).catch((e) => console.error('[webhook] gagal:', e.message))
+  return json(res, 200, { payId, status: c.status })
+}
+
+/* ------------------------------------------------------------------ */
+/* Webhook keluar — meniru perilaku JagoAI Pay                         */
+/* ------------------------------------------------------------------ */
+
+async function fireWebhook(c) {
+  const target = process.env.WEBHOOK_TARGET
+  if (!target) {
+    console.log('[webhook] WEBHOOK_TARGET belum diisi — dilewati')
+    return
+  }
+  const body = JSON.stringify({
+    apiVersion: '2026-11-01',
+    eventId: id('evt'),
+    event: 'charge.paid',
+    occurredAt: new Date().toISOString(),
+    attempt: 0,
+    data: { payId: c.payId, status: 'PAID', amount: c.amount, metadata: c.meta },
+  })
+  const res = await fetch(target, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Mock-Signature': 'mock' },
+    body,
+  })
+  console.log(`[webhook] → ${target} : ${res.status}`)
+}
+
+/* ------------------------------------------------------------------ */
+/* Halaman bayar mock (pengganti halaman JagoAI Pay saat mode MOCK)    */
+/* ------------------------------------------------------------------ */
+
+async function payPage(res, payId) {
+  const c = charges.get(payId)
+  if (!c) {
+    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' })
+    return res.end('<h1>Tagihan tidak ditemukan</h1>')
+  }
+
+  const html = await readFile(join(ROOT, 'pay.html'), 'utf8')
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+  res.end(
+    html
+      .replaceAll('{{PAY_ID}}', c.payId)
+      .replaceAll('{{AMOUNT}}', c.amount.toLocaleString('id-ID'))
+      .replaceAll('{{NAME}}', c.meta.name ?? 'Pendukung')
+      .replaceAll('{{MESSAGE}}', c.meta.message ?? '')
+      .replaceAll('{{STATUS}}', c.status)
+      .replaceAll('{{RETURN_URL}}', c.returnUrl ?? ''),
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Router                                                              */
+/* ------------------------------------------------------------------ */
+
+const server = createServer(async (req, res) => {
+  const { pathname } = new URL(req.url, `http://localhost:${PORT}`)
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, CORS)
+    return res.end()
+  }
+
+  try {
+    if (req.method === 'POST' && pathname === '/donations') return await createDonation(req, res)
+
+    const m = pathname.match(/^\/donations\/([^/]+)(\/pay)?$/)
+    if (m) {
+      const [, payId, isPay] = m
+      if (isPay && req.method === 'POST') return simulatePay(res, payId)
+      if (!isPay && req.method === 'GET') return getDonation(res, payId)
+    }
+
+    const p = pathname.match(/^\/pay\/([^/]+)$/)
+    if (p && req.method === 'GET') return await payPage(res, p[1])
+
+    if (pathname === '/health') {
+      return json(res, 200, { ok: true, mode: LIVE ? 'LIVE' : 'MOCK', charges: charges.size })
+    }
+
+    fail(res, 404, 'not_found', 'Rute tidak dikenal')
+  } catch (err) {
+    console.error('[error]', err)
+    fail(res, 500, 'internal', err.message === 'invalid_json' ? 'Body bukan JSON valid' : 'Kesalahan server')
+  }
+})
+
+server.listen(PORT, () => {
+  console.log(`\n  SosiaBuzz mock backend`)
+  console.log(`  mode    : ${LIVE ? 'LIVE → pay.jagoai.dev' : 'MOCK (QRIS lokal, tanpa uang nyata)'}`)
+  console.log(`  listen  : http://localhost:${PORT}`)
+  console.log(`  health  : http://localhost:${PORT}/health\n`)
+  if (!LIVE) {
+    console.log('  Tambahkan JAGOAI_PAY_KEY di .env untuk mode LIVE.\n')
+  }
+})
