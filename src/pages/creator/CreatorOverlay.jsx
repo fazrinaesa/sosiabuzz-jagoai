@@ -123,7 +123,7 @@ export default function CreatorOverlay() {
                 pratinjau overlay
               </div>
 
-              <div className="w-full max-w-[520px] scale-[0.92]">
+              <div className="w-full max-w-full scale-95 md:max-w-[520px] md:scale-[0.92]">
                 <AlertCard donation={sample} theme={theme} progress={0.45} />
               </div>
 

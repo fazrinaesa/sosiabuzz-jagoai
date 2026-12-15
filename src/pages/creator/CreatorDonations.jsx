@@ -5,12 +5,12 @@ import {
   X,
   RotateCcw,
   Download,
-  Filter,
   Wallet,
   Eye,
   EyeOff,
   MessageSquareReply,
   Send,
+  ChevronRight,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { rupiah, timeAgo, clockTime } from '../../lib/format'
@@ -27,6 +27,71 @@ const TABS = [
   { id: 'rejected', label: 'Ditolak' },
   { id: 'expired', label: 'Kedaluwarsa' },
 ]
+
+/** Tombol aksi untuk satu baris donasi — dipakai baik di tabel maupun card. */
+function DonationActions({ d, onVerify, onReject, onReplay, onToggle, onReply }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      {(d.status === 'review' || d.status === 'pending') && (
+        <>
+          <button
+            onClick={() => onVerify(d.id)}
+            title="Verifikasi & tampilkan alert"
+            className="rounded-lg bg-emerald-50 p-2 text-emerald-600 transition hover:bg-emerald-100"
+          >
+            <Check className="h-3.5 w-3.5" />
+          </button>
+          <button
+            onClick={() => onReject(d.id)}
+            title="Tolak"
+            className="rounded-lg bg-rose-50 p-2 text-rose-600 transition hover:bg-rose-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </>
+      )}
+      {d.status === 'verified' && (
+        <>
+          <button
+            onClick={() => onReplay(d.id)}
+            title="Tampilkan ulang alert"
+            className="rounded-lg bg-slate-100 p-2 text-slate-600 transition hover:bg-slate-200"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+          <button
+            onClick={() => onToggle(d.id)}
+            title={
+              d.messageVisible === false
+                ? 'Tampilkan pesan di halaman publik'
+                : 'Sembunyikan pesan dari halaman publik'
+            }
+            className={`rounded-lg p-2 transition
+              ${d.messageVisible === false
+                ? 'bg-rose-50 text-rose-600 hover:bg-rose-100'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+          >
+            {d.messageVisible === false ? (
+              <EyeOff className="h-3.5 w-3.5" />
+            ) : (
+              <Eye className="h-3.5 w-3.5" />
+            )}
+          </button>
+          <button
+            onClick={() => onReply(d)}
+            title="Balas pesan pendukung"
+            className="rounded-lg bg-jago-50 p-2 text-jago-600 transition hover:bg-jago-100"
+          >
+            <MessageSquareReply className="h-3.5 w-3.5" />
+          </button>
+        </>
+      )}
+      {(d.status === 'rejected' || d.status === 'expired') && (
+        <span className="text-[11px] text-slate-400">—</span>
+      )}
+    </div>
+  )
+}
 
 export default function CreatorDonations() {
   const { donations, verify, reject, replay, toggleMessage, replyMessage } = useStore()
@@ -56,63 +121,69 @@ export default function CreatorDonations() {
     })
   }, [donations, tab, q])
 
+  const startReply = (d) => {
+    setReplyTo(d)
+    setReplyText(d.reply ?? '')
+  }
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Donasi</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Verifikasi pembayaran masuk, lalu alert otomatis tampil di overlay.
+            Kelola, verifikasi, dan balas dukungan dari penonton.
           </p>
         </div>
-        <button className="btn-ghost">
+        <button className="btn-soft w-full sm:w-auto">
           <Download className="h-4 w-4" /> Ekspor CSV
         </button>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto scroll-slim pb-1">
-        {TABS.map((t) => {
-          const active = tab === t.id
-          return (
+      {/* Tabs + search */}
+      <div className="space-y-3">
+        <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 pb-0">
+          {TABS.map(({ id, label }) => (
             <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[12.5px] font-bold transition
-                ${active ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`}
+              key={id}
+              onClick={() => setTab(id)}
+              className={`relative shrink-0 rounded-lg px-3 py-2 text-[12px] font-bold transition
+                ${tab === id ? 'bg-white text-jago-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
             >
-              {t.label}
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold
-                  ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}
-              >
-                {counts[t.id] ?? 0}
-              </span>
+              {label}
+              {counts[id] ? (
+                <span className="ml-1.5 rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-700">
+                  {counts[id]}
+                </span>
+              ) : null}
             </button>
-          )
-        })}
-      </div>
+          ))}
+        </div>
 
-      {/* Search */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari nama, pesan, atau ID donasi…"
-            className="input !pl-9"
+            placeholder="Cari nama, pesan, atau ID transaksi"
+            className="input w-full pl-9"
           />
+          {q && (
+            <button
+              onClick={() => setQ('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-slate-400 hover:text-slate-600"
+            >
+              Hapus
+            </button>
+          )}
         </div>
-        <button className="btn-ghost">
-          <Filter className="h-4 w-4" /> Filter
-        </button>
       </div>
 
-      {/* Table */}
-      <div className="card overflow-hidden">
+      {/* Table desktop */}
+      <div className="card hidden overflow-hidden md:block">
         <div className="overflow-x-auto scroll-slim">
-          <table className="w-full min-w-[900px] table-fixed text-left">
+          <table className="w-full min-w-[820px] table-fixed text-left">
             <colgroup>
               <col className="w-[180px]" />
               <col />
@@ -120,7 +191,7 @@ export default function CreatorDonations() {
               <col className="w-[104px]" />
               <col className="w-[132px]" />
               <col className="w-[104px]" />
-              <col className="w-[92px]" />
+              <col className="w-[104px]" />
             </colgroup>
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
@@ -143,12 +214,7 @@ export default function CreatorDonations() {
                       <Avatar name={d.name} size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-bold text-slate-900">{d.name}</p>
-                        {/* UUID penuh membuat baris membungkus — tampilkan 8
-                            karakter pertama, sisanya di tooltip. */}
-                        <p
-                          className="truncate font-mono text-[10.5px] text-slate-400"
-                          title={d.id}
-                        >
+                        <p className="truncate font-mono text-[10.5px] text-slate-400" title={d.id}>
                           #{d.id.slice(0, 8)}
                         </p>
                       </div>
@@ -171,102 +237,80 @@ export default function CreatorDonations() {
                     <StatusBadge status={d.status} />
                   </td>
                   <td className="whitespace-nowrap px-4 py-3.5">
-                    <p className="text-[12px] font-semibold text-slate-600">
-                      {timeAgo(d.createdAt)}
-                    </p>
+                    <p className="text-[12px] font-semibold text-slate-600">{timeAgo(d.createdAt)}</p>
                     <p className="text-[10.5px] text-slate-400">{clockTime(d.createdAt)}</p>
                   </td>
                   <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-1.5">
-                      {(d.status === 'review' || d.status === 'pending') && (
-                        <>
-                          <button
-                            onClick={() => verify(d.id)}
-                            title="Verifikasi & tampilkan alert"
-                            className="rounded-lg bg-emerald-50 p-2 text-emerald-600 transition hover:bg-emerald-100"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            onClick={() => reject(d.id)}
-                            title="Tolak"
-                            className="rounded-lg bg-rose-50 p-2 text-rose-600 transition hover:bg-rose-100"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </>
-                      )}
-                      {d.status === 'verified' && (
-                        <>
-                          <button
-                            onClick={() => replay(d.id)}
-                            title="Tampilkan ulang alert"
-                            className="rounded-lg bg-slate-100 p-2 text-slate-600 transition hover:bg-slate-200"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            onClick={() => toggleMessage(d.id)}
-                            title={
-                              d.messageVisible === false
-                                ? 'Tampilkan pesan di halaman publik'
-                                : 'Sembunyikan pesan dari halaman publik'
-                            }
-                            className={`rounded-lg p-2 transition
-                              ${d.messageVisible === false
-                                ? 'bg-rose-50 text-rose-600 hover:bg-rose-100'
-                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                          >
-                            {d.messageVisible === false ? (
-                              <EyeOff className="h-3.5 w-3.5" />
-                            ) : (
-                              <Eye className="h-3.5 w-3.5" />
-                            )}
-                          </button>
-                          <button
-                            onClick={() => {
-                              setReplyTo(d)
-                              setReplyText(d.reply ?? '')
-                            }}
-                            title="Balas pesan pendukung"
-                            className="rounded-lg bg-jago-50 p-2 text-jago-600 transition hover:bg-jago-100"
-                          >
-                            <MessageSquareReply className="h-3.5 w-3.5" />
-                          </button>
-                        </>
-                      )}
-                      {(d.status === 'rejected' || d.status === 'expired') && (
-                        <span className="text-[11px] text-slate-400">—</span>
-                      )}
-                    </div>
+                    <DonationActions
+                      d={d}
+                      onVerify={verify}
+                      onReject={reject}
+                      onReplay={replay}
+                      onToggle={toggleMessage}
+                      onReply={startReply}
+                    />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      </div>
 
-        {filtered.length === 0 && (
-          <div className="px-5 py-16 text-center">
-            <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-slate-100">
-              <Wallet className="h-5 w-5 text-slate-400" />
+      {/* Card list mobile */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((d) => (
+          <div key={d.id} className="card p-4">
+            <div className="flex items-start gap-3">
+              <Avatar name={d.name} size="md" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-[13px] font-bold text-slate-900">{d.name}</p>
+                  <span className="truncate font-mono text-[10px] text-slate-400">#{d.id.slice(0, 8)}</span>
+                </div>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-slate-600">
+                  “{d.message}”
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="text-[14px] font-extrabold text-slate-900">{rupiah(d.amount)}</span>
+                  <span className="chip border border-slate-200 bg-white text-slate-500">{d.method}</span>
+                  <StatusBadge status={d.status} />
+                </div>
+                <p className="mt-2 text-[11px] text-slate-400">
+                  {timeAgo(d.createdAt)} · {clockTime(d.createdAt)}
+                </p>
+              </div>
             </div>
-            <p className="mt-3 text-[13px] font-bold text-slate-700">Belum ada donasi</p>
-            <p className="mt-1 text-[12px] text-slate-500">
-              Coba ubah filter atau kata kunci pencarian.
-            </p>
+            <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
+              <DonationActions
+                d={d}
+                onVerify={verify}
+                onReject={reject}
+                onReplay={replay}
+                onToggle={toggleMessage}
+                onReply={startReply}
+              />
+              <ChevronRight className="h-4 w-4 text-slate-300" />
+            </div>
           </div>
-        )}
+        ))}
+      </div>
 
-        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-[12px] text-slate-500">
-          <span>
-            Menampilkan <b className="text-slate-700">{filtered.length}</b> dari {donations.length}{' '}
-            donasi
-          </span>
-          <span className="hidden sm:inline">
-            {STATUS_LABELS[tab] ? `Filter: ${STATUS_LABELS[tab]}` : 'Semua status'}
-          </span>
+      {filtered.length === 0 && (
+        <div className="card px-5 py-16 text-center">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-slate-100">
+            <Wallet className="h-5 w-5 text-slate-400" />
+          </div>
+          <p className="mt-3 text-[13px] font-bold text-slate-700">Belum ada donasi</p>
+          <p className="mt-1 text-[12px] text-slate-500">Coba ubah filter atau kata kunci pencarian.</p>
         </div>
+      )}
+
+      <div className="flex flex-col justify-between gap-2 border-t border-slate-100 px-1 pt-3 text-[12px] text-slate-500 sm:flex-row sm:items-center">
+        <span>
+          Menampilkan <b className="text-slate-700">{filtered.length}</b> dari {donations.length} donasi
+        </span>
+        <span>{STATUS_LABELS[tab] ? `Filter: ${STATUS_LABELS[tab]}` : 'Semua status'}</span>
       </div>
 
       {/* Balas pesan pendukung (PRD F-07) */}
@@ -279,12 +323,8 @@ export default function CreatorDonations() {
         {replyTo && (
           <div className="space-y-4">
             <div className="rounded-xl bg-slate-50 px-3.5 py-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Pesan masuk
-              </p>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-slate-700">
-                “{replyTo.message}”
-              </p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pesan masuk</p>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-slate-700">“{replyTo.message}”</p>
             </div>
 
             <div>
@@ -299,14 +339,12 @@ export default function CreatorDonations() {
             </div>
 
             <p className="text-[11.5px] leading-relaxed text-slate-500">
-              Balasan dikirim ke email pendukung. Pesan asli tetap tampil di halaman publik
-              kecuali kamu sembunyikan.
+              Balasan dikirim ke email pendukung. Pesan asli tetap tampil di halaman publik kecuali kamu
+              sembunyikan.
             </p>
 
             <div className="flex gap-2">
-              <button onClick={() => setReplyTo(null)} className="btn-ghost flex-1">
-                Batal
-              </button>
+              <button onClick={() => setReplyTo(null)} className="btn-ghost flex-1">Batal</button>
               <button
                 onClick={() => {
                   replyMessage(replyTo.id, replyText.trim())

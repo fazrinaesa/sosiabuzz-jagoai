@@ -108,7 +108,8 @@ export default function CreatorSupporters() {
         />
       </div>
 
-      <div className="card overflow-hidden">
+      {/* Table desktop */}
+      <div className="card hidden overflow-hidden md:block">
         <div className="overflow-x-auto scroll-slim">
           <table className="w-full min-w-[600px] text-left">
             <thead>
@@ -166,11 +167,7 @@ export default function CreatorSupporters() {
                             ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
                             : 'bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-600'}`}
                       >
-                        {blocked ? (
-                          <ShieldCheck className="h-3.5 w-3.5" />
-                        ) : (
-                          <Ban className="h-3.5 w-3.5" />
-                        )}
+                        {blocked ? <ShieldCheck className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
                       </button>
                     </td>
                   </tr>
@@ -179,6 +176,60 @@ export default function CreatorSupporters() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Card list mobile */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((s, i) => {
+          const blocked = blockedSupporters.includes(s.name)
+          return (
+            <div key={s.name} className={`card p-4 ${blocked ? 'opacity-60' : ''}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-500">
+                    {i + 1}
+                  </div>
+                  <Avatar name={s.name} size="md" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-bold text-slate-900">{s.name}</p>
+                    {blocked && <p className="text-[10.5px] font-bold text-rose-600">Diblokir</p>}
+                  </div>
+                </div>
+                <button
+                  onClick={() => toggleBlockSupporter(s.name)}
+                  disabled={s.isAnonymous}
+                  title={
+                    s.isAnonymous
+                      ? 'Pendukung anonim tidak bisa diblokir per nama'
+                      : blocked
+                        ? 'Buka blokir'
+                        : 'Blokir pendukung'
+                  }
+                  className={`shrink-0 rounded-lg p-2 transition disabled:cursor-not-allowed disabled:opacity-40
+                    ${blocked
+                      ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                      : 'bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-600'}`}
+                >
+                  {blocked ? <ShieldCheck className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center">
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Total</p>
+                  <p className="text-[13px] font-extrabold text-slate-900">{rupiah(s.total)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Dukungan</p>
+                  <p className="text-[13px] font-extrabold text-slate-900">{s.count}×</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Terakhir</p>
+                  <p className="text-[12px] font-semibold text-slate-600">{timeAgo(s.lastAt)}</p>
+                </div>
+              </div>
+            </div>
+          )
+        })}
       </div>
     </div>
   )

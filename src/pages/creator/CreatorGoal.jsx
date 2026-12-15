@@ -52,7 +52,7 @@ export default function CreatorGoal() {
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Terkumpul
             </p>
-            <p className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
+            <p className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
               {rupiah(collected)}
             </p>
             <p className="mt-0.5 text-[12px] text-slate-500">

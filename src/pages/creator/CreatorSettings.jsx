@@ -78,7 +78,7 @@ export default function CreatorSettings() {
       </div>
 
       {/* Tab */}
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 pb-0">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -93,7 +93,7 @@ export default function CreatorSettings() {
 
       {/* ---------- PROFIL ---------- */}
       {tab === 'profil' && (
-        <section className="card p-5">
+        <section className="card p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
             <User className="h-4 w-4 text-jago-600" /> Profil kreator
           </h2>
@@ -127,7 +127,7 @@ export default function CreatorSettings() {
       {/* ---------- DONASI ---------- */}
       {tab === 'donasi' && (
         <div className="space-y-6">
-          <section className="card p-5">
+          <section className="card p-4 sm:p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
               <CreditCard className="h-4 w-4 text-jago-600" /> Aturan donasi
             </h2>
@@ -230,7 +230,7 @@ export default function CreatorSettings() {
             </div>
           </section>
 
-          <section className="card p-5">
+          <section className="card p-4 sm:p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
               <CreditCard className="h-4 w-4 text-jago-600" /> Metode pembayaran
             </h2>
@@ -263,14 +263,14 @@ export default function CreatorSettings() {
 
       {/* ---------- NOTIFIKASI ---------- */}
       {tab === 'notifikasi' && (
-        <section className="card p-5">
+        <section className="card p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
             <Bell className="h-4 w-4 text-sawer-500" /> Notifikasi
           </h2>
           <div className="mt-2 divide-y divide-slate-100">
             <Toggle
-              checked
-              onChange={() => {}}
+              checked={settings.emailNotifications}
+              onChange={(v) => updateSettings({ emailNotifications: v })}
               label="Notifikasi email"
               description="Ringkasan harian dukungan masuk."
             />
@@ -288,7 +288,7 @@ export default function CreatorSettings() {
       {/* ---------- KEAMANAN ---------- */}
       {tab === 'keamanan' && (
         <div className="space-y-6">
-          <section className="card p-5">
+          <section className="card p-4 sm:p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
               <ShieldCheck className="h-4 w-4 text-emerald-600" /> Keamanan
             </h2>

@@ -73,11 +73,12 @@ export default function CreatorLayout() {
           onClick={() => setOpen((v) => !v)}
           className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
           aria-label="Buka menu"
+          aria-expanded={open}
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
         <Link to="/kreator" className="flex items-center gap-2">
-          <Logo />
+          <Logo compact />
         </Link>
         <span className="ml-auto flex items-center gap-2 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -89,8 +90,9 @@ export default function CreatorLayout() {
         {/* Sidebar */}
         <aside
           className={`fixed inset-y-0 left-0 z-40 w-[264px] shrink-0 border-r border-slate-200 bg-white
-            transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0
+            transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0
             ${open ? 'translate-x-0' : '-translate-x-full'}`}
+          aria-label="Navigasi kreator"
         >
           <div className="flex h-full flex-col px-4 py-5">
             <Link to="/" className="mb-7 hidden items-center gap-2 px-2 lg:flex">
@@ -137,16 +139,14 @@ export default function CreatorLayout() {
 
         {open && (
           <div
-            className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden"
+            className="fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-sm lg:hidden"
             onClick={() => setOpen(false)}
             role="presentation"
           />
         )}
 
         {/* Main */}
-        {/* pb-24 memberi ruang untuk tombol "Pindah peran" yang melayang di
-            bawah-tengah, agar tidak menutupi konten terakhir halaman. */}
-        <main className="min-w-0 flex-1 pb-24">
+        <main className="min-w-0 flex-1 pb-24 lg:pb-8">
           <header className="sticky top-0 z-20 hidden border-b border-slate-200 bg-white/80 px-8 py-3.5 backdrop-blur lg:block">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-400">

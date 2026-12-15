@@ -23,13 +23,13 @@ const STATUS = {
 
 function Card({ label, value, sub, icon: Icon, tone }) {
   return (
-    <div className="card flex items-start gap-3 p-5">
+    <div className="card flex items-start gap-3 p-4 sm:p-5">
       <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tone}`}>
         <Icon className="h-[18px] w-[18px]" />
       </div>
       <div className="min-w-0">
         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
-        <p className="mt-0.5 truncate text-xl font-extrabold tracking-tight text-slate-900">{value}</p>
+        <p className="mt-0.5 truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{value}</p>
         {sub && <p className="mt-0.5 text-[11.5px] text-slate-500">{sub}</p>}
       </div>
     </div>
@@ -143,45 +143,76 @@ export default function CreatorBalance() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto scroll-slim">
-              <table className="w-full min-w-[560px] text-left">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/60">
-                    {['Tanggal', 'Tujuan', 'Nominal', 'Biaya', 'Status'].map((h) => (
-                      <th
-                        key={h}
-                        className="px-4 py-3 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400"
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {payouts.map((p) => {
-                    const st = STATUS[p.status] ?? STATUS.processing
-                    return (
-                      <tr key={p.id} className="transition hover:bg-slate-50/70">
-                        <td className="px-4 py-3">
-                          <p className="text-[12.5px] font-bold text-slate-800">
-                            {timeAgo(p.createdAt)}
-                          </p>
+            <>
+              {/* Desktop table */}
+              <div className="hidden overflow-x-auto scroll-slim md:block">
+                <table className="w-full min-w-[560px] text-left">
+                  <thead>
+                    <tr className="border-b border-slate-100 bg-slate-50/60">
+                      {['Tanggal', 'Tujuan', 'Nominal', 'Biaya', 'Status'].map((h) => (
+                        <th
+                          key={h}
+                          className="px-4 py-3 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400"
+                        >
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {payouts.map((p) => {
+                      const st = STATUS[p.status] ?? STATUS.processing
+                      return (
+                        <tr key={p.id} className="transition hover:bg-slate-50/70">
+                          <td className="px-4 py-3">
+                            <p className="text-[12.5px] font-bold text-slate-800">{timeAgo(p.createdAt)}</p>
+                            <p className="font-mono text-[10.5px] text-slate-400">{p.id}</p>
+                          </td>
+                          <td className="px-4 py-3 text-[12px] text-slate-600">{p.account}</td>
+                          <td className="px-4 py-3 text-[13px] font-extrabold text-slate-900">{rupiah(p.amount)}</td>
+                          <td className="px-4 py-3 text-[12px] text-slate-500">{rupiah(p.fee)}</td>
+                          <td className="px-4 py-3">
+                            <span className={`chip ${st.cls}`}>{st.label}</span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile card list */}
+              <div className="space-y-3 p-4 md:hidden">
+                {payouts.map((p) => {
+                  const st = STATUS[p.status] ?? STATUS.processing
+                  return (
+                    <div key={p.id} className="rounded-xl border border-slate-100 bg-slate-50/40 p-3.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-[12.5px] font-bold text-slate-800">{timeAgo(p.createdAt)}</p>
                           <p className="font-mono text-[10.5px] text-slate-400">{p.id}</p>
-                        </td>
-                        <td className="px-4 py-3 text-[12px] text-slate-600">{p.account}</td>
-                        <td className="px-4 py-3 text-[13px] font-extrabold text-slate-900">
-                          {rupiah(p.amount)}
-                        </td>
-                        <td className="px-4 py-3 text-[12px] text-slate-500">{rupiah(p.fee)}</td>
-                        <td className="px-4 py-3">
-                          <span className={`chip ${st.cls}`}>{st.label}</span>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                        <span className={`chip ${st.cls}`}>{st.label}</span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-[12px]">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Tujuan</p>
+                          <p className="font-medium text-slate-600">{p.account}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Nominal</p>
+                          <p className="font-extrabold text-slate-900">{rupiah(p.amount)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-400">Biaya</p>
+                          <p className="text-slate-500">{rupiah(p.fee)}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
           )}
         </div>
 

@@ -74,14 +74,14 @@ export default function CreatorAnalytics() {
           },
           { label: 'Transaksi 14 hari', value: numberID(count14d), icon: Users },
         ].map(({ label, value, icon: Icon }) => (
-          <div key={label} className="card p-5">
+          <div key={label} className="card p-4 sm:p-5">
             <div className="grid h-9 w-9 place-items-center rounded-xl bg-jago-50 text-jago-600">
               <Icon className="h-[18px] w-[18px]" />
             </div>
             <p className="mt-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               {label}
             </p>
-            <p className="mt-1 text-xl font-extrabold text-slate-900">{value}</p>
+            <p className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">{value}</p>
           </div>
         ))}
       </div>

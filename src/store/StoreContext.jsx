@@ -60,6 +60,7 @@ const initialState = {
     acceptMessage: true,
     requireName: true,
     serviceFeeBorneBy: 'creator', // creator | supporter
+    emailNotifications: true,
   },
   blockedSupporters: [],
 }

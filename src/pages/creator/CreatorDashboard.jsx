@@ -20,7 +20,7 @@ import Avatar from '../../components/Avatar'
 import StatusBadge from '../../components/StatusBadge'
 import RevenueChart from '../../components/RevenueChart'
 
-function StatCard({ label, value, sub, icon: Icon, trend, tone = 'jago' }) {
+function StatCard({ label, value, sub, icon: Icon, trend, tone = 'jago', className }) {
   const tones = {
     jago: 'bg-jago-50 text-jago-600',
     sawer: 'bg-sawer-50 text-sawer-600',
@@ -28,14 +28,14 @@ function StatCard({ label, value, sub, icon: Icon, trend, tone = 'jago' }) {
     slate: 'bg-slate-100 text-slate-600',
   }
   return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between">
-        <div className={`grid h-9 w-9 place-items-center rounded-xl ${tones[tone]}`}>
+    <div className={`card p-4 sm:p-5 ${className ?? ''}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tones[tone]}`}>
           <Icon className="h-[18px] w-[18px]" />
         </div>
         {trend != null && (
           <span
-            className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold
+            className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold
               ${trend >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}
           >
             {trend >= 0 ? (
@@ -50,7 +50,7 @@ function StatCard({ label, value, sub, icon: Icon, trend, tone = 'jago' }) {
       <p className="mt-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
         {label}
       </p>
-      <p className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">{value}</p>
+      <p className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">{value}</p>
       <p className="mt-1 text-[12px] text-slate-500">{sub}</p>
     </div>
   )
