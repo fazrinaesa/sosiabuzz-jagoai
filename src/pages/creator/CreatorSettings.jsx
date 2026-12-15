@@ -8,8 +8,10 @@ import {
   AlertTriangle,
   Trash2,
   Check,
-  Sparkles,
+  Sliders,
+  Link as LinkIcon,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext'
 import { PAYMENT_METHODS } from '../../lib/mockData'
 import Avatar from '../../components/Avatar'
@@ -43,9 +45,17 @@ function Toggle({ checked, onChange, label, description }) {
   )
 }
 
+const TABS = [
+  { id: 'profil', label: 'Profil', icon: User },
+  { id: 'donasi', label: 'Donasi', icon: CreditCard },
+  { id: 'notifikasi', label: 'Notifikasi', icon: Bell },
+  { id: 'keamanan', label: 'Keamanan', icon: ShieldCheck },
+]
+
 export default function CreatorSettings() {
   const { creator, settings, updateSettings, reset } = useStore()
   const [saved, setSaved] = useState(false)
+  const [tab, setTab] = useState('profil')
 
   const save = () => {
     setSaved(true)
@@ -58,7 +68,7 @@ export default function CreatorSettings() {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Pengaturan</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Atur halaman donasi, verifikasi, dan tampilan overlay.
+            Profil, aturan donasi, dan notifikasi. Tampilan alert diatur di halaman Overlay.
           </p>
         </div>
         <button onClick={save} className="btn-primary">
@@ -67,40 +77,56 @@ export default function CreatorSettings() {
         </button>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          {/* Profile */}
-          <section className="card p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <User className="h-4 w-4 text-jago-600" /> Profil kreator
-            </h2>
-            <div className="mt-4 flex items-center gap-4">
-              <Avatar name={creator.displayName} emoji={creator.avatarEmoji} size="xl" />
-              <div>
-                <button className="btn-ghost !py-1.5 !text-[12px]">Ganti avatar</button>
-                <p className="mt-1.5 text-[11px] text-slate-400">PNG/JPG, maks 2 MB</p>
-              </div>
-            </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="label">Nama tampilan</label>
-                <input className="input" defaultValue={creator.displayName} />
-              </div>
-              <div>
-                <label className="label">Username</label>
-                <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500">
-                  <span className="text-slate-400">sosiabuzz.jagoai.dev/</span>
-                  <span className="font-semibold text-slate-700">{creator.handle}</span>
-                </div>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="label">Bio singkat</label>
-                <textarea className="input min-h-[76px] resize-y" defaultValue={creator.bio} />
-              </div>
-            </div>
-          </section>
+      {/* Tab */}
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-[12.5px] font-bold transition
+              ${tab === id ? 'bg-white text-jago-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            <Icon className="h-3.5 w-3.5" /> {label}
+          </button>
+        ))}
+      </div>
 
-          {/* Donation rules */}
+      {/* ---------- PROFIL ---------- */}
+      {tab === 'profil' && (
+        <section className="card p-5">
+          <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+            <User className="h-4 w-4 text-jago-600" /> Profil kreator
+          </h2>
+          <div className="mt-4 flex items-center gap-4">
+            <Avatar name={creator.displayName} emoji={creator.avatarEmoji} size="xl" />
+            <div>
+              <button className="btn-ghost !py-1.5 !text-[12px]">Ganti avatar</button>
+              <p className="mt-1.5 text-[11px] text-slate-400">PNG/JPG, maks 2 MB</p>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label">Nama tampilan</label>
+              <input className="input" defaultValue={creator.displayName} />
+            </div>
+            <div>
+              <label className="label">Username</label>
+              <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500">
+                <span className="text-slate-400">sosiabuzz.jagoai.dev/</span>
+                <span className="font-semibold text-slate-700">{creator.handle}</span>
+              </div>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label">Bio singkat</label>
+              <textarea className="input min-h-[76px] resize-y" defaultValue={creator.bio} />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ---------- DONASI ---------- */}
+      {tab === 'donasi' && (
+        <div className="space-y-6">
           <section className="card p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
               <CreditCard className="h-4 w-4 text-jago-600" /> Aturan donasi
@@ -204,74 +230,6 @@ export default function CreatorSettings() {
             </div>
           </section>
 
-          {/* Overlay behaviour — PRD F-12 */}
-          <section className="card p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <Sparkles className="h-4 w-4 text-jago-600" /> Perilaku alert overlay
-            </h2>
-            <p className="mt-1 text-[12px] text-slate-500">
-              Pengaturan ini menentukan bagaimana alert tampil saat live.
-            </p>
-
-            <div className="mt-2 divide-y divide-slate-100">
-              <Toggle
-                checked={settings.soundEnabled}
-                onChange={(v) => updateSettings({ soundEnabled: v })}
-                label="Suara alert"
-                description="Bunyikan efek suara setiap alert muncul."
-              />
-              <Toggle
-                checked={settings.ttsEnabled}
-                onChange={(v) => updateSettings({ ttsEnabled: v })}
-                label="Bacakan pesan (Text-to-Speech)"
-                description="Pesan pendukung dibacakan otomatis oleh suara sintetis."
-              />
-              <Toggle
-                checked={settings.gifEnabled}
-                onChange={(v) => updateSettings({ gifEnabled: v })}
-                label="Animasi GIF"
-                description="Tampilkan animasi pada alert."
-              />
-            </div>
-
-            {settings.ttsEnabled && (
-              <div className="mt-3">
-                <label className="label">TTS hanya untuk dukungan minimal</label>
-                <input
-                  type="number"
-                  className="input"
-                  value={settings.ttsMinAmount}
-                  onChange={(e) => updateSettings({ ttsMinAmount: Number(e.target.value) })}
-                />
-                <p className="mt-1.5 text-[11px] text-slate-400">
-                  Isi 0 agar semua dukungan dibacakan. Saat ini{' '}
-                  {settings.ttsMinAmount > 0
-                    ? `mulai ${rupiah(settings.ttsMinAmount)}`
-                    : 'semua dukungan'}
-                  .
-                </p>
-              </div>
-            )}
-
-            <div className="mt-4">
-              <label className="label">Durasi tampil alert</label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min={3}
-                  max={30}
-                  value={settings.alertDuration}
-                  onChange={(e) => updateSettings({ alertDuration: Number(e.target.value) })}
-                  className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-slate-200 accent-jago-600"
-                />
-                <span className="w-14 shrink-0 text-right text-[12.5px] font-extrabold text-slate-900">
-                  {settings.alertDuration}s
-                </span>
-              </div>
-            </div>
-          </section>
-
-          {/* Payment */}
           <section className="card p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
               <CreditCard className="h-4 w-4 text-jago-600" /> Metode pembayaran
@@ -301,29 +259,35 @@ export default function CreatorSettings() {
             </div>
           </section>
         </div>
+      )}
 
-        {/* Sidebar */}
+      {/* ---------- NOTIFIKASI ---------- */}
+      {tab === 'notifikasi' && (
+        <section className="card p-5">
+          <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+            <Bell className="h-4 w-4 text-sawer-500" /> Notifikasi
+          </h2>
+          <div className="mt-2 divide-y divide-slate-100">
+            <Toggle
+              checked
+              onChange={() => {}}
+              label="Notifikasi email"
+              description="Ringkasan harian dukungan masuk."
+            />
+          </div>
+          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-slate-500">
+            Suara alert, Text-to-Speech, dan animasi GIF diatur di halaman{' '}
+            <Link to="/kreator/overlay" className="font-bold text-jago-600 hover:underline">
+              Overlay Live
+            </Link>
+            .
+          </p>
+        </section>
+      )}
+
+      {/* ---------- KEAMANAN ---------- */}
+      {tab === 'keamanan' && (
         <div className="space-y-6">
-          <section className="card p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <Bell className="h-4 w-4 text-sawer-500" /> Notifikasi
-            </h2>
-            <div className="mt-2 divide-y divide-slate-100">
-              <Toggle
-                checked={settings.soundEnabled}
-                onChange={(v) => updateSettings({ soundEnabled: v })}
-                label="Suara alert"
-                description="Bunyikan nada saat donasi terverifikasi."
-              />
-              <Toggle
-                checked
-                onChange={() => {}}
-                label="Notifikasi email"
-                description="Ringkasan harian dukungan masuk."
-              />
-            </div>
-          </section>
-
           <section className="card p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
               <ShieldCheck className="h-4 w-4 text-emerald-600" /> Keamanan
@@ -352,6 +316,23 @@ export default function CreatorSettings() {
             </button>
           </section>
         </div>
+      )}
+
+      {/* Pintasan ke halaman yang mengatur sisanya */}
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-dashed border-jago-200 bg-jago-50/50 px-4 py-3.5">
+        <Link
+          to="/kreator/overlay"
+          className="flex items-center gap-1.5 text-[12px] font-bold text-jago-700 hover:underline"
+        >
+          <Sliders className="h-3.5 w-3.5" /> Atur tampilan & perilaku alert
+        </Link>
+        <span className="text-slate-300">·</span>
+        <Link
+          to="/kreator/target"
+          className="flex items-center gap-1.5 text-[12px] font-bold text-jago-700 hover:underline"
+        >
+          <LinkIcon className="h-3.5 w-3.5" /> Atur target dukungan
+        </Link>
       </div>
     </div>
   )

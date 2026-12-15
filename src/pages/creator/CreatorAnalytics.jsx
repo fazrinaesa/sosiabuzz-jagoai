@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Download, TrendingUp, Clock, Users, Wallet } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
-import { REVENUE_SERIES } from '../../lib/mockData'
+import { dailyStats, seriesPeak, seriesTotal } from '../../lib/series'
 import { rupiah, numberID, timeAgo } from '../../lib/format'
 import RevenueChart from '../../components/RevenueChart'
 import Avatar from '../../components/Avatar'
 
 export default function CreatorAnalytics() {
-  const { donations, stats } = useStore()
+  const { donations } = useStore()
 
   const byMethod = useMemo(() => {
     const map = new Map()
@@ -38,27 +38,13 @@ export default function CreatorAnalytics() {
   const maxHour = Math.max(...byHour.map((b) => b.value), 1)
   const totalMethod = byMethod.reduce((s, [, v]) => s + v, 0) || 1
 
-  // Batas 14 hari dihitung sekali saat mount lewat useState initializer —
-  // `new Date()` di dalam useMemo dianggap impur oleh react/purity.
-  const [since14d] = useState(() => {
-    const d = new Date()
-    d.setHours(0, 0, 0, 0)
-    d.setDate(d.getDate() - 13)
-    return d.getTime()
-  })
-
-  // Total 14 hari harus dari dukungan terverifikasi, bukan seri statis — kalau
-  // tidak, angkanya tidak pernah cocok dengan tabel & saldo di halaman lain.
-  const total14d = useMemo(
-    () =>
-      donations
-        .filter(
-          (d) =>
-            d.status === 'verified' && new Date(d.paidAt ?? d.createdAt).getTime() >= since14d,
-        )
-        .reduce((s, d) => s + d.amount, 0),
-    [donations, since14d],
-  )
+  // Deret harian dari donasi nyata. Semua KPI di bawah diturunkan dari sini,
+  // jadi angka chart dan kartu ringkasan tidak mungkin berbeda sumber.
+  // Satu panggilan menghasilkan deret + jumlah transaksi, jadi chart dan KPI
+  // dijamin memakai rentang waktu yang sama persis.
+  const { series, count: count14d } = useMemo(() => dailyStats(donations, 14), [donations])
+  const total14d = useMemo(() => seriesTotal(series), [series])
+  const peak14d = useMemo(() => seriesPeak(series), [series])
 
   return (
     <div className="space-y-6">
@@ -74,12 +60,19 @@ export default function CreatorAnalytics() {
         </button>
       </div>
 
+      {/* KPI di sini sengaja BEDA dari Dashboard: Dashboard menjawab "berapa
+          totalnya", Analitik menjawab "bagaimana trennya". Mengulang angka yang
+          sama di dua halaman hanya menambah bacaan tanpa menambah informasi. */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { label: 'Total 14 hari', value: rupiah(total14d), icon: TrendingUp },
-          { label: 'Donasi terverifikasi', value: numberID(stats.count), icon: Wallet },
-          { label: 'Rata-rata donasi', value: rupiah(stats.avg), icon: Clock },
-          { label: 'Pendukung unik', value: numberID(stats.uniqueSupporters), icon: Users },
+          { label: 'Rata-rata per hari', value: rupiah(Math.round(total14d / 14)), icon: Clock },
+          {
+            label: 'Hari terbaik',
+            value: rupiah(peak14d, { compact: true }),
+            icon: Wallet,
+          },
+          { label: 'Transaksi 14 hari', value: numberID(count14d), icon: Users },
         ].map(({ label, value, icon: Icon }) => (
           <div key={label} className="card p-5">
             <div className="grid h-9 w-9 place-items-center rounded-xl bg-jago-50 text-jago-600">
@@ -96,8 +89,10 @@ export default function CreatorAnalytics() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card p-5 lg:col-span-2">
           <h2 className="text-sm font-extrabold text-slate-900">Nilai dukungan harian</h2>
-          <p className="mb-4 text-[12px] text-slate-500">14 hari terakhir</p>
-          <RevenueChart data={REVENUE_SERIES} height={220} />
+          <p className="mb-4 text-[12px] text-slate-500">
+            14 hari terakhir · puncak {rupiah(peak14d, { compact: true })}
+          </p>
+          <RevenueChart data={series} height={220} />
         </div>
 
         <div className="card p-5">

@@ -57,6 +57,10 @@ export const mapSettings = (s) => ({
   showTotalCollected: s.show_total_collected,
   showTopSupporters: s.show_top_supporters,
   showMessages: s.show_messages,
+  soundEnabled: s.alert_sound_enabled,
+  ttsEnabled: s.tts_enabled,
+  ttsMinAmount: s.tts_min_amount,
+  gifEnabled: s.gif_enabled,
 })
 
 /** State UI → payload backend. Hanya field yang dikirim. */
@@ -73,6 +77,10 @@ export const toSettingsPayload = (patch) => {
     showTotalCollected: 'show_total_collected',
     showTopSupporters: 'show_top_supporters',
     showMessages: 'show_messages',
+    soundEnabled: 'alert_sound_enabled',
+    ttsEnabled: 'tts_enabled',
+    ttsMinAmount: 'tts_min_amount',
+    gifEnabled: 'gif_enabled',
   }
   return Object.fromEntries(
     Object.entries(patch)

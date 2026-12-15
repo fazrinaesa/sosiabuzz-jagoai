@@ -12,9 +12,9 @@ import {
   Copy,
   Check,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useStore } from '../../store/StoreContext'
-import { REVENUE_SERIES } from '../../lib/mockData'
+import { dailySeries } from '../../lib/series'
 import { rupiah, timeAgo, numberID } from '../../lib/format'
 import Avatar from '../../components/Avatar'
 import StatusBadge from '../../components/StatusBadge'
@@ -62,6 +62,7 @@ export default function CreatorDashboard() {
 
   const reviewQueue = donations.filter((d) => d.status === 'review')
   const recent = donations.slice(0, 6)
+  const series = useMemo(() => dailySeries(donations, 14), [donations])
   const overlayUrl = `${window.location.origin}/overlay/${creator.handle}`
 
   const copyOverlay = async () => {
@@ -162,7 +163,7 @@ export default function CreatorDashboard() {
                 Detail
               </Link>
             </div>
-            <RevenueChart data={REVENUE_SERIES} />
+            <RevenueChart data={series} />
           </div>
 
           <div className="card overflow-hidden">

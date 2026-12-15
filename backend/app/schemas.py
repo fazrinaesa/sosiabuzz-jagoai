@@ -76,6 +76,10 @@ class SettingsOut(BaseModel):
     overlay_theme: str
     profanity_filter: bool
     banned_words: list[str] = []
+    alert_sound_enabled: bool = True
+    tts_enabled: bool = False
+    tts_min_amount: int = 0
+    gif_enabled: bool = True
 
 
 class SettingsUpdate(BaseModel):
@@ -90,6 +94,10 @@ class SettingsUpdate(BaseModel):
     overlay_theme: str | None = None
     profanity_filter: bool | None = None
     banned_words: list[str] | None = None
+    alert_sound_enabled: bool | None = None
+    tts_enabled: bool | None = None
+    tts_min_amount: int | None = Field(default=None, ge=0)
+    gif_enabled: bool | None = None
 
 
 class CreatorMe(BaseModel):

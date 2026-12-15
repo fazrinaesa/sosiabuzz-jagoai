@@ -32,6 +32,10 @@ def _settings_out(s: CreatorSettings) -> SettingsOut:
         overlay_theme=s.overlay_theme,
         profanity_filter=s.profanity_filter,
         banned_words=[w for w in (s.banned_words or "").split(",") if w],
+        alert_sound_enabled=s.alert_sound_enabled,
+        tts_enabled=s.tts_enabled,
+        tts_min_amount=s.tts_min_amount,
+        gif_enabled=s.gif_enabled,
     )
 
 

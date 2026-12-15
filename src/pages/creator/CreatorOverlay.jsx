@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { OVERLAY_THEMES } from '../../lib/mockData'
+import { rupiah } from '../../lib/format'
 import { AlertCard } from '../OverlayPage'
 import OverlayGuide from './OverlayGuide'
 
@@ -177,7 +178,7 @@ export default function CreatorOverlay() {
 
           <div className="card p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <Sliders className="h-4 w-4 text-jago-600" /> Tampilan alert
+              <Sliders className="h-4 w-4 text-jago-600" /> Tampilan & perilaku alert
             </h2>
 
             <div className="mt-4 space-y-4">
@@ -213,12 +214,74 @@ export default function CreatorOverlay() {
                 <input
                   type="range"
                   min="3"
-                  max="20"
+                  max="30"
                   value={settings.alertDuration}
                   onChange={(e) => updateSettings({ alertDuration: Number(e.target.value) })}
                   className="w-full accent-jago-600"
                 />
               </div>
+
+              {/* Perilaku alert — dulu tercecer di halaman Pengaturan. */}
+              <div className="divide-y divide-slate-100 border-t border-slate-100 pt-1">
+                {[
+                  {
+                    key: 'soundEnabled',
+                    label: 'Suara alert',
+                    desc: 'Bunyikan efek suara setiap alert muncul.',
+                  },
+                  {
+                    key: 'ttsEnabled',
+                    label: 'Bacakan pesan (Text-to-Speech)',
+                    desc: 'Pesan pendukung dibacakan otomatis oleh suara sintetis.',
+                  },
+                  {
+                    key: 'gifEnabled',
+                    label: 'Animasi GIF',
+                    desc: 'Tampilkan animasi pada alert.',
+                  },
+                ].map(({ key, label, desc }) => (
+                  <label key={key} className="flex cursor-pointer items-start gap-3 py-3">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(settings[key])}
+                      onClick={() => updateSettings({ [key]: !settings[key] })}
+                      className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition
+                        ${settings[key] ? 'bg-jago-600' : 'bg-slate-300'}`}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all
+                          ${settings[key] ? 'left-[18px]' : 'left-0.5'}`}
+                      />
+                    </button>
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-bold text-slate-800">{label}</span>
+                      <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">
+                        {desc}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+
+              {settings.ttsEnabled && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                  <label className="label">TTS hanya untuk dukungan minimal</label>
+                  <input
+                    type="number"
+                    className="input !bg-white"
+                    value={settings.ttsMinAmount}
+                    onChange={(e) => updateSettings({ ttsMinAmount: Number(e.target.value) })}
+                  />
+                  <p className="mt-1.5 text-[11px] text-slate-400">
+                    Isi 0 agar semua dukungan dibacakan. Saat ini{' '}
+                    {settings.ttsMinAmount > 0
+                      ? `mulai ${rupiah(settings.ttsMinAmount)}`
+                      : 'semua dukungan'}
+                    .
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>
