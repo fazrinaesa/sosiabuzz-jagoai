@@ -14,7 +14,16 @@ export default function RoleSwitcher() {
 
   // Hidden on the overlay (must stay clean for OBS), on the chooser itself,
   // and on auth — kamu belum masuk, jadi belum ada peran untuk dipindah.
-  if (pathname.startsWith('/overlay') || pathname === '/start' || pathname === '/masuk') return null
+  // Di halaman kreator, pindah peran sudah ada di menu profil topbar supaya
+  // tidak ada tombol melayang yang menutupi konten.
+  if (
+    pathname.startsWith('/overlay') ||
+    pathname.startsWith('/kreator') ||
+    pathname === '/start' ||
+    pathname === '/masuk'
+  ) {
+    return null
+  }
 
   const items = [
     { to: `/${creator.handle}/tribe`, label: 'Halaman Donasi', sub: 'Sisi penonton', icon: Heart },

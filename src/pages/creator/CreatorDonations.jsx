@@ -10,10 +10,11 @@ import {
   EyeOff,
   MessageSquareReply,
   Send,
-  ChevronRight,
+  CheckCheck,
+  Filter,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
-import { rupiah, timeAgo, clockTime } from '../../lib/format'
+import { rupiah, timeAgo, clockTime, dateTime } from '../../lib/format'
 import Avatar from '../../components/Avatar'
 import StatusBadge from '../../components/StatusBadge'
 import Modal from '../../components/Modal'
@@ -30,21 +31,22 @@ const TABS = [
 
 /** Tombol aksi untuk satu baris donasi — dipakai baik di tabel maupun card. */
 function DonationActions({ d, onVerify, onReject, onReplay, onToggle, onReply }) {
+  const btn = 'grid h-8 w-8 place-items-center rounded-lg transition active:scale-95'
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1">
       {(d.status === 'review' || d.status === 'pending') && (
         <>
           <button
             onClick={() => onVerify(d.id)}
             title="Verifikasi & tampilkan alert"
-            className="rounded-lg bg-emerald-50 p-2 text-emerald-600 transition hover:bg-emerald-100 hover:shadow-sm"
+            className={`${btn} bg-emerald-50 text-emerald-600 hover:bg-emerald-100`}
           >
             <Check className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={() => onReject(d.id)}
             title="Tolak"
-            className="rounded-lg bg-rose-50 p-2 text-rose-600 transition hover:bg-rose-100 hover:shadow-sm"
+            className={`${btn} bg-rose-50 text-rose-600 hover:bg-rose-100`}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -55,7 +57,7 @@ function DonationActions({ d, onVerify, onReject, onReplay, onToggle, onReply })
           <button
             onClick={() => onReplay(d.id)}
             title="Tampilkan ulang alert"
-            className="rounded-lg bg-slate-100 p-2 text-slate-600 transition hover:bg-slate-200"
+            className={`${btn} bg-slate-100 text-slate-600 hover:bg-slate-200`}
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -66,10 +68,11 @@ function DonationActions({ d, onVerify, onReject, onReplay, onToggle, onReply })
                 ? 'Tampilkan pesan di halaman publik'
                 : 'Sembunyikan pesan dari halaman publik'
             }
-            className={`rounded-lg p-2 transition
-              ${d.messageVisible === false
+            className={`${btn} ${
+              d.messageVisible === false
                 ? 'bg-rose-50 text-rose-600 hover:bg-rose-100'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
           >
             {d.messageVisible === false ? (
               <EyeOff className="h-3.5 w-3.5" />
@@ -80,17 +83,44 @@ function DonationActions({ d, onVerify, onReject, onReplay, onToggle, onReply })
           <button
             onClick={() => onReply(d)}
             title="Balas pesan pendukung"
-            className="rounded-lg bg-slate-50 p-2 text-slate-900 transition hover:bg-slate-100"
+            className={`${btn} bg-jago-50 text-jago-700 hover:bg-jago-100`}
           >
             <MessageSquareReply className="h-3.5 w-3.5" />
           </button>
         </>
       )}
       {(d.status === 'rejected' || d.status === 'expired') && (
-        <span className="text-[11px] text-slate-400">—</span>
+        <span className="text-[11px] text-slate-300">—</span>
       )}
     </div>
   )
+}
+
+/** Ekspor CSV di sisi klien — tidak butuh endpoint tambahan. */
+function exportCsv(rows) {
+  const header = ['id', 'nama', 'nominal', 'metode', 'status', 'pesan', 'waktu']
+  const body = rows.map((d) =>
+    [
+      d.id,
+      d.name,
+      d.amount,
+      d.method,
+      STATUS_LABELS[d.status] ?? d.status,
+      (d.message ?? '').replace(/"/g, '""'),
+      dateTime(d.paidAt ?? d.createdAt),
+    ]
+      .map((v) => `"${String(v)}"`)
+      .join(','),
+  )
+  const blob = new Blob([`\uFEFF${header.join(',')}\n${body.join('\n')}`], {
+    type: 'text/csv;charset=utf-8;',
+  })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `donasi-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
 export default function CreatorDonations() {
@@ -108,6 +138,15 @@ export default function CreatorDonations() {
     return c
   }, [donations])
 
+  const totals = useMemo(() => {
+    const verified = donations.filter((d) => d.status === 'verified')
+    return {
+      value: verified.reduce((s, d) => s + d.amount, 0),
+      count: verified.length,
+      review: donations.filter((d) => d.status === 'review'),
+    }
+  }, [donations])
+
   const filtered = useMemo(() => {
     return donations.filter((d) => {
       if (tab !== 'all' && d.status !== tab) return false
@@ -115,7 +154,7 @@ export default function CreatorDonations() {
       const needle = q.toLowerCase()
       return (
         d.name.toLowerCase().includes(needle) ||
-        d.message.toLowerCase().includes(needle) ||
+        (d.message ?? '').toLowerCase().includes(needle) ||
         d.id.toLowerCase().includes(needle)
       )
     })
@@ -131,29 +170,87 @@ export default function CreatorDonations() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Donasi</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-[26px] font-extrabold tracking-tight text-slate-900">Donasi</h1>
+          <p className="mt-1 text-[13px] text-slate-500">
             Kelola, verifikasi, dan balas dukungan dari penonton.
           </p>
         </div>
-        <button className="btn-soft w-full sm:w-auto">
+        <button
+          onClick={() => exportCsv(filtered)}
+          disabled={!filtered.length}
+          className="btn-ghost w-full sm:w-auto"
+        >
           <Download className="h-4 w-4" /> Ekspor CSV
         </button>
       </div>
 
-      {/* Tabs + search */}
-      <div className="space-y-3">
-        <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 pb-0">
+      {/* Ringkasan */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="card flex items-center gap-3 p-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-jago-50 text-jago-700">
+            <Wallet className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <p className="eyebrow">Total terverifikasi</p>
+            <p className="num truncate text-[19px] font-extrabold text-slate-900">
+              {rupiah(totals.value)}
+            </p>
+          </div>
+        </div>
+        <div className="card flex items-center gap-3 p-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
+            <CheckCheck className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <p className="eyebrow">Transaksi</p>
+            <p className="num truncate text-[19px] font-extrabold text-slate-900">
+              {totals.count}
+            </p>
+          </div>
+        </div>
+        <div className="card flex items-center gap-3 p-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sawer-50 text-sawer-600">
+            <Filter className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow">Perlu verifikasi</p>
+            <p className="num truncate text-[19px] font-extrabold text-slate-900">
+              {totals.review.length}
+            </p>
+          </div>
+          {totals.review.length > 0 && (
+            <button
+              onClick={() => totals.review.forEach((d) => verify(d.id))}
+              className="btn-accent btn-xs shrink-0"
+              title="Verifikasi semua yang menunggu"
+            >
+              <CheckCheck className="h-3.5 w-3.5" /> Semua
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Filter + cari */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-1.5">
           {TABS.map(({ id, label }) => (
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`relative shrink-0 rounded-lg px-3 py-2 text-[12px] font-bold transition
-                ${tab === id ? 'bg-white text-jago-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-bold transition
+                ${
+                  tab === id
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+                }`}
             >
               {label}
               {counts[id] ? (
-                <span className="ml-1.5 rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-700">
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${
+                    tab === id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
                   {counts[id]}
                 </span>
               ) : null}
@@ -161,18 +258,18 @@ export default function CreatorDonations() {
           ))}
         </div>
 
-        <div className="relative">
+        <div className="relative w-full lg:max-w-xs">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari nama, pesan, atau ID transaksi"
-            className="input w-full pl-9"
+            placeholder="Cari nama, pesan, atau ID"
+            className="input !py-2 !pl-9 !text-[13px]"
           />
           {q && (
             <button
               onClick={() => setQ('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-slate-400 hover:text-slate-600"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 hover:text-slate-600"
             >
               Hapus
             </button>
@@ -181,25 +278,26 @@ export default function CreatorDonations() {
       </div>
 
       {/* Table desktop */}
-      <div className="card-gradient hidden overflow-hidden md:block">
+      <div className="panel hidden md:block">
         <div className="overflow-x-auto scroll-slim">
           <table className="w-full min-w-[820px] table-fixed text-left">
             <colgroup>
               <col className="w-[180px]" />
               <col />
               <col className="w-[110px]" />
-              <col className="w-[104px]" />
-              <col className="w-[132px]" />
-              <col className="w-[104px]" />
-              <col className="w-[104px]" />
+              <col className="w-[128px]" />
+              <col className="w-[128px]" />
+              <col className="w-[128px]" />
+              <col className="w-[128px]" />
             </colgroup>
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/80">
                 {['Pendukung', 'Pesan', 'Nominal', 'Metode', 'Status', 'Waktu', 'Aksi'].map((h) => (
                   <th
                     key={h}
-                    className={`px-4 py-3 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400
-                      ${h === 'Nominal' ? 'text-right' : ''}`}
+                    className={`px-4 py-2.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 ${
+                      h === 'Nominal' ? 'text-right' : ''
+                    }`}
                   >
                     {h}
                   </th>
@@ -208,39 +306,39 @@ export default function CreatorDonations() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.map((d) => (
-                <tr key={d.id} className="group transition hover:bg-slate-50/70 [&>td]:align-middle">
-                  <td className="px-4 py-3.5">
+                <tr key={d.id} className="transition hover:bg-slate-50/70 [&>td]:align-middle">
+                  <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
                       <Avatar name={d.name} size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-bold text-slate-900">{d.name}</p>
-                        <p className="truncate font-mono text-[10.5px] text-slate-400" title={d.id}>
+                        <p className="truncate font-mono text-[10px] text-slate-400" title={d.id}>
                           #{d.id.slice(0, 8)}
                         </p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3.5">
+                  <td className="px-4 py-3">
                     <p className="truncate text-[12.5px] text-slate-600" title={d.message}>
                       {d.message}
                     </p>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-right text-[13px] font-extrabold text-slate-900">
+                  <td className="num whitespace-nowrap px-4 py-3 text-right text-[13px] font-extrabold text-slate-900">
                     {rupiah(d.amount)}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5">
-                    <span className="chip whitespace-nowrap border border-slate-200 bg-white text-slate-500">
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <span className="chip max-w-full truncate border border-slate-200 bg-white text-slate-500">
                       {d.method}
                     </span>
                   </td>
-                  <td className="px-4 py-3.5">
+                  <td className="px-4 py-3">
                     <StatusBadge status={d.status} />
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5">
+                  <td className="whitespace-nowrap px-4 py-3">
                     <p className="text-[12px] font-semibold text-slate-600">{timeAgo(d.createdAt)}</p>
-                    <p className="text-[10.5px] text-slate-400">{clockTime(d.createdAt)}</p>
+                    <p className="text-[10px] text-slate-400">{clockTime(d.createdAt)}</p>
                   </td>
-                  <td className="px-4 py-3.5">
+                  <td className="px-4 py-3">
                     <DonationActions
                       d={d}
                       onVerify={verify}
@@ -260,28 +358,32 @@ export default function CreatorDonations() {
       {/* Card list mobile */}
       <div className="space-y-3 md:hidden">
         {filtered.map((d) => (
-          <div key={d.id} className="card-gradient p-4">
+          <article key={d.id} className="card p-4">
             <div className="flex items-start gap-3">
               <Avatar name={d.name} size="md" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-[13px] font-bold text-slate-900">{d.name}</p>
-                  <span className="truncate font-mono text-[10px] text-slate-400">#{d.id.slice(0, 8)}</span>
+                  <span className="truncate font-mono text-[10px] text-slate-400">
+                    #{d.id.slice(0, 8)}
+                  </span>
                 </div>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-slate-600">
-                  “{d.message}”
-                </p>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-slate-600">“{d.message}”</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="text-[14px] font-extrabold text-slate-900">{rupiah(d.amount)}</span>
-                  <span className="chip border border-slate-200 bg-white text-slate-500">{d.method}</span>
+                  <span className="num text-[15px] font-extrabold text-slate-900">
+                    {rupiah(d.amount)}
+                  </span>
+                  <span className="chip border border-slate-200 bg-white text-slate-500">
+                    {d.method}
+                  </span>
                   <StatusBadge status={d.status} />
                 </div>
-                <p className="mt-2 text-[11px] text-slate-400">
+                <p className="mt-1.5 text-[11px] text-slate-400">
                   {timeAgo(d.createdAt)} · {clockTime(d.createdAt)}
                 </p>
               </div>
             </div>
-            <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
+            <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-3">
               <DonationActions
                 d={d}
                 onVerify={verify}
@@ -290,23 +392,24 @@ export default function CreatorDonations() {
                 onToggle={toggleMessage}
                 onReply={startReply}
               />
-              <ChevronRight className="h-4 w-4 text-slate-300" />
             </div>
-          </div>
+          </article>
         ))}
       </div>
 
       {filtered.length === 0 && (
-        <div className="card-gradient px-5 py-16 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-slate-100 to-white shadow-sm">
+        <div className="panel px-5 py-16 text-center">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100">
             <Wallet className="h-6 w-6 text-slate-400" />
           </div>
           <p className="mt-4 text-[14px] font-bold text-slate-900">Belum ada donasi</p>
-          <p className="mt-1 text-[12px] text-slate-500">Coba ubah filter atau kata kunci pencarian.</p>
+          <p className="mt-1 text-[12px] text-slate-500">
+            Coba ubah filter atau kata kunci pencarian.
+          </p>
         </div>
       )}
 
-      <div className="flex flex-col justify-between gap-2 border-t border-slate-100 px-1 pt-3 text-[12px] text-slate-500 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-1 px-1 text-[12px] text-slate-500 sm:flex-row sm:items-center">
         <span>
           Menampilkan <b className="text-slate-700">{filtered.length}</b> dari {donations.length} donasi
         </span>
@@ -323,7 +426,7 @@ export default function CreatorDonations() {
         {replyTo && (
           <div className="space-y-4">
             <div className="rounded-xl bg-slate-50 px-3.5 py-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pesan masuk</p>
+              <p className="eyebrow">Pesan masuk</p>
               <p className="mt-1 text-[12.5px] leading-relaxed text-slate-700">“{replyTo.message}”</p>
             </div>
 
@@ -339,12 +442,14 @@ export default function CreatorDonations() {
             </div>
 
             <p className="text-[11.5px] leading-relaxed text-slate-500">
-              Balasan dikirim ke email pendukung. Pesan asli tetap tampil di halaman publik kecuali kamu
-              sembunyikan.
+              Balasan dikirim ke email pendukung. Pesan asli tetap tampil di halaman publik kecuali
+              kamu sembunyikan.
             </p>
 
             <div className="flex gap-2">
-              <button onClick={() => setReplyTo(null)} className="btn-ghost flex-1">Batal</button>
+              <button onClick={() => setReplyTo(null)} className="btn-ghost flex-1">
+                Batal
+              </button>
               <button
                 onClick={() => {
                   replyMessage(replyTo.id, replyText.trim())
@@ -352,7 +457,7 @@ export default function CreatorDonations() {
                   setReplyText('')
                 }}
                 disabled={!replyText.trim()}
-                className="btn-primary shadow-md shadow-jago-500/25 flex-1 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-primary flex-1"
               >
                 <Send className="h-3.5 w-3.5" /> Kirim balasan
               </button>

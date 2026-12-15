@@ -9,6 +9,11 @@ import {
   Sparkles,
   Sliders,
   BookOpen,
+  Link2,
+  ListOrdered,
+  MessageSquare,
+  QrCode,
+  Target,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { OVERLAY_THEMES } from '../../lib/mockData'
@@ -16,13 +21,20 @@ import { rupiah } from '../../lib/format'
 import { AlertCard } from '../OverlayPage'
 import OverlayGuide from './OverlayGuide'
 
+const KIND_ICONS = {
+  alert: Sparkles,
+  goal: Target,
+  top10: ListOrdered,
+  recent: MessageSquare,
+  qr: QrCode,
+}
+
 export default function CreatorOverlay() {
   const { creator, settings, updateSettings, verify, donations } = useStore()
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState(null)
   const [tab, setTab] = useState('setup')
 
   const base = `${window.location.origin}/overlay/${creator.handle}`
-  const overlayUrl = base
   const overlayKinds = [
     { id: 'alert', label: 'Alert donasi', url: base },
     { id: 'goal', label: 'Target dukungan', url: `${base}/goal` },
@@ -30,20 +42,16 @@ export default function CreatorOverlay() {
     { id: 'recent', label: 'Dukungan terbaru', url: `${base}/recent` },
     { id: 'qr', label: 'QR halaman donasi', url: `${base}/qr` },
   ]
-  const sample = {
-    name: 'Nisa',
-    amount: 10_000,
-    message: 'Makasih live-nya!',
-  }
+  const sample = { name: 'Nisa', amount: 10_000, message: 'Makasih live-nya!' }
   const theme = OVERLAY_THEMES.find((t) => t.id === settings.overlayTheme) ?? OVERLAY_THEMES[0]
 
-  const copy = async () => {
+  const copy = async (text, id) => {
     try {
-      await navigator.clipboard.writeText(overlayUrl)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
+      await navigator.clipboard.writeText(text)
+      setCopied(id)
+      setTimeout(() => setCopied(null), 1800)
     } catch {
-      /* ignore */
+      /* clipboard diblokir browser */
     }
   }
 
@@ -70,15 +78,16 @@ export default function CreatorOverlay() {
   }
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[12px] font-bold uppercase tracking-wider text-jago-600">Streaming</p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Overlay Live</h1>
-          <p className="mt-1 text-sm text-slate-500">Tampilkan alert donasi di OBS, TikTok LIVE Studio, atau Streamlabs.</p>
+          <h1 className="text-[26px] font-extrabold tracking-tight text-slate-900">Overlay Live</h1>
+          <p className="mt-1 text-[13px] text-slate-500">
+            Tampilkan alert donasi di OBS, TikTok LIVE Studio, atau Streamlabs.
+          </p>
         </div>
-        <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
+        <div className="flex gap-1 rounded-full bg-white p-1 ring-1 ring-slate-200">
           {[
             { id: 'setup', label: 'Pemasangan', icon: MonitorPlay },
             { id: 'panduan', label: 'Panduan', icon: BookOpen },
@@ -86,8 +95,9 @@ export default function CreatorOverlay() {
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[12.5px] font-bold transition
-                ${tab === id ? 'bg-white text-jago-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-bold transition ${
+                tab === id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
             >
               <Icon className="h-3.5 w-3.5" /> {label}
             </button>
@@ -98,83 +108,141 @@ export default function CreatorOverlay() {
       {tab === 'panduan' ? (
         <OverlayGuide urls={overlayKinds} />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-5">
-          {/* Preview */}
-          <div className="lg:col-span-3">
-            <div className="card-gradient overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-                <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
-                  <MonitorPlay className="h-5 w-5 text-jago-600" /> Pratinjau
+        <div className="grid gap-5 lg:grid-cols-5">
+          {/* Pratinjau */}
+          <div className="space-y-5 lg:col-span-3">
+            <section className="panel">
+              <div className="panel-head">
+                <h2 className="flex items-center gap-2 text-[15px] font-bold text-slate-900">
+                  <MonitorPlay className="h-4 w-4 text-jago-600" /> Pratinjau
                 </h2>
-                <span className="chip bg-slate-100 text-slate-600">16:9 · 1080p</span>
+                <span className="chip bg-slate-100 text-slate-500">16:9 · 1080p</span>
               </div>
 
               <div
-                className="relative grid aspect-video place-items-center border-t border-slate-100 p-6"
+                className="relative grid aspect-video place-items-center p-6"
                 style={{
                   background:
                     'radial-gradient(circle at 30% 20%, #1e3a8a 0%, #0f172a 45%, #020617 100%)',
                 }}
               >
-                <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-lg shadow-red-600/30">
+                <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
                   <Radio className="h-3 w-3" /> Live
                 </div>
                 <div className="absolute right-4 top-4 rounded-lg bg-black/40 px-2 py-1 text-[10px] font-bold text-white/60">
                   pratinjau overlay
                 </div>
 
-                <div className="w-full max-w-full scale-95 md:max-w-[520px] md:scale-[0.92]">
+                <div className="w-full max-w-full scale-95 md:max-w-[500px] md:scale-[0.9]">
                   <AlertCard donation={sample} theme={theme} progress={0.45} />
                 </div>
 
-                <p className="absolute bottom-4 text-[11px] font-semibold text-white/60">
+                <p className="absolute bottom-4 text-[11px] font-semibold text-white/55">
                   Latar di sini hanya pratinjau — di OBS latarnya transparan
                 </p>
               </div>
-            </div>
+            </section>
+
+            {/* Daftar overlay lain — ala SociaBuzz */}
+            <section className="panel">
+              <div className="panel-head">
+                <div>
+                  <h2 className="flex items-center gap-2 text-[15px] font-bold text-slate-900">
+                    <Link2 className="h-4 w-4 text-jago-600" /> Overlay lainnya
+                  </h2>
+                  <p className="text-[12px] text-slate-500">
+                    Tempel URL yang sama dengan akhiran berbeda di Browser Source.
+                  </p>
+                </div>
+              </div>
+
+              <ul className="divide-y divide-slate-100">
+                {overlayKinds.map((o) => {
+                  const Icon = KIND_ICONS[o.id] ?? Sparkles
+                  return (
+                    <li key={o.id} className="flex items-center gap-3 px-5 py-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-bold text-slate-900">{o.label}</p>
+                        <p className="truncate font-mono text-[10.5px] text-slate-400" title={o.url}>
+                          {o.url.replace(window.location.origin, '')}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => copy(o.url, o.id)}
+                        className="btn-ghost btn-xs"
+                        aria-label={`Salin URL ${o.label}`}
+                      >
+                        {copied === o.id ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {copied === o.id ? 'Tersalin' : 'Salin'}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
           </div>
 
-          {/* Settings */}
-          <div className="space-y-4 lg:col-span-2">
-            <div className="card-gradient p-5">
-              <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
-                <Sparkles className="h-5 w-5 text-sawer-500" /> URL Browser Source
+          {/* Pengaturan */}
+          <div className="space-y-5 lg:col-span-2">
+            <section className="panel p-5">
+              <h2 className="flex items-center gap-2 text-[15px] font-bold text-slate-900">
+                <Sparkles className="h-4 w-4 text-sawer-500" /> URL Browser Source
               </h2>
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-                <code className="min-w-0 flex-1 truncate text-[11.5px] text-slate-600" title={overlayUrl}>
-                  {overlayUrl}
+                <code className="min-w-0 flex-1 truncate text-[11.5px] text-slate-600" title={base}>
+                  {base}
                 </code>
                 <button
-                  onClick={copy}
-                  className="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900 hover:shadow-sm"
+                  onClick={() => copy(base, 'main')}
+                  className="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900"
                   aria-label="Salin URL overlay"
                 >
-                  {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                  {copied === 'main' ? (
+                    <Check className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
                 </button>
               </div>
+
               <div className="mt-3 flex gap-2">
-                <a href={overlayUrl} target="_blank" rel="noreferrer" className="btn-ghost min-w-0 flex-1 !text-[12px]">
-                  <ExternalLink className="h-3.5 w-3.5" /> Buka overlay
+                <a
+                  href={base}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-ghost btn-xs min-w-0 flex-1"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> Buka
                 </a>
-                <button onClick={testAlert} className="btn-accent min-w-0 flex-1 !text-[12px] shadow-sm">
+                <button onClick={testAlert} className="btn-accent btn-xs min-w-0 flex-1">
                   <Play className="h-3.5 w-3.5" /> Uji alert
                 </button>
               </div>
-              <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50/70 px-3 py-2.5">
+
+              <div className="mt-3 rounded-xl border border-amber-100 bg-amber-50/70 px-3 py-2.5">
                 <p className="text-[11.5px] leading-relaxed text-amber-800">
-                  <b>Tips OBS:</b> tambahkan <b>Browser Source</b>, tempel URL di atas, atur{' '}
-                  <b>Width 1920</b> × <b>Height 1080</b>, centang <i>Shutdown source when not visible</i> agar
-                  hemat resource.
+                  <b>Tips OBS:</b> tambahkan <b>Browser Source</b>, tempel URL, atur{' '}
+                  <b>Width 1920</b> × <b>Height 1080</b>, centang{' '}
+                  <i>Shutdown source when not visible</i>.
                 </p>
               </div>
-            </div>
+            </section>
 
-            <div className="card-gradient p-5">
-              <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
-                <Sliders className="h-5 w-5 text-jago-600" /> Tampilan & perilaku alert
-              </h2>
+            <section className="panel">
+              <div className="panel-head">
+                <h2 className="flex items-center gap-2 text-[15px] font-bold text-slate-900">
+                  <Sliders className="h-4 w-4 text-jago-600" /> Tampilan & perilaku alert
+                </h2>
+              </div>
 
-              <div className="mt-4 space-y-4">
+              <div className="space-y-4 p-5">
                 <div>
                   <label className="label">Tema warna</label>
                   <div className="grid grid-cols-2 gap-2">
@@ -182,12 +250,11 @@ export default function CreatorOverlay() {
                       <button
                         key={t.id}
                         onClick={() => updateSettings({ overlayTheme: t.id })}
-                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold transition
-                          ${
-                            settings.overlayTheme === t.id
-                              ? 'border-jago-500 bg-slate-50 text-jago-700 ring-2 ring-jago-100'
-                              : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                          }`}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold transition ${
+                          settings.overlayTheme === t.id
+                            ? 'border-jago-500 bg-jago-50/40 text-jago-700 ring-2 ring-jago-100'
+                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
                       >
                         <span
                           className="h-4 w-4 rounded-full ring-2 ring-white shadow-sm"
@@ -202,7 +269,7 @@ export default function CreatorOverlay() {
 
                 <div>
                   <label className="label">
-                    Durasi tampil · <b className="text-slate-900">{settings.alertDuration} detik</b>
+                    Durasi tampil · <b className="num text-slate-900">{settings.alertDuration} detik</b>
                   </label>
                   <input
                     type="range"
@@ -215,7 +282,7 @@ export default function CreatorOverlay() {
                 </div>
 
                 {/* Perilaku alert — dulu tercecer di halaman Pengaturan. */}
-                <div className="divide-y divide-slate-100 border-t border-slate-100 pt-1">
+                <div className="divide-y divide-slate-100 border-t border-slate-100">
                   {[
                     { key: 'soundEnabled', label: 'Suara alert', desc: 'Bunyikan efek suara setiap alert muncul.' },
                     { key: 'ttsEnabled', label: 'Bacakan pesan (Text-to-Speech)', desc: 'Pesan pendukung dibacakan otomatis oleh suara sintetis.' },
@@ -227,24 +294,28 @@ export default function CreatorOverlay() {
                         role="switch"
                         aria-checked={Boolean(settings[key])}
                         onClick={() => updateSettings({ [key]: !settings[key] })}
-                        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition
-                          ${settings[key] ? 'bg-jago-600' : 'bg-slate-300'}`}
+                        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${
+                          settings[key] ? 'bg-jago-600' : 'bg-slate-300'
+                        }`}
                       >
                         <span
-                          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all
-                            ${settings[key] ? 'left-[18px]' : 'left-0.5'}`}
+                          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+                            settings[key] ? 'left-[18px]' : 'left-0.5'
+                          }`}
                         />
                       </button>
                       <span className="min-w-0">
                         <span className="block text-[13px] font-bold text-slate-800">{label}</span>
-                        <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">{desc}</span>
+                        <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">
+                          {desc}
+                        </span>
                       </span>
                     </label>
                   ))}
                 </div>
 
                 {settings.ttsEnabled && (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                     <label className="label">TTS hanya untuk dukungan minimal</label>
                     <input
                       type="number"
@@ -254,12 +325,15 @@ export default function CreatorOverlay() {
                     />
                     <p className="mt-1.5 text-[11px] text-slate-400">
                       Isi 0 agar semua dukungan dibacakan. Saat ini{' '}
-                      {settings.ttsMinAmount > 0 ? `mulai ${rupiah(settings.ttsMinAmount)}` : 'semua dukungan'}.
+                      {settings.ttsMinAmount > 0
+                        ? `mulai ${rupiah(settings.ttsMinAmount)}`
+                        : 'semua dukungan'}
+                      .
                     </p>
                   </div>
                 )}
               </div>
-            </div>
+            </section>
           </div>
         </div>
       )}

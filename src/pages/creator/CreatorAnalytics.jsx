@@ -1,10 +1,33 @@
 import { useMemo } from 'react'
-import { Download, TrendingUp, Clock, Users, Wallet, BarChart3 } from 'lucide-react'
+import {
+  Download,
+  TrendingUp,
+  Clock,
+  Users,
+  Wallet,
+  Sparkles,
+  BarChart3,
+  ArrowUpRight,
+  ArrowDownRight,
+} from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { dailyStats, seriesPeak, seriesTotal } from '../../lib/series'
 import { rupiah, numberID, timeAgo } from '../../lib/format'
 import RevenueChart from '../../components/RevenueChart'
 import Avatar from '../../components/Avatar'
+
+/** Ekspor laporan ringkas sebagai CSV di sisi klien. */
+function downloadReport(series) {
+  const lines = ['tanggal,nilai']
+  series.forEach((d) => lines.push(`${d.day},${d.value}`))
+  const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `laporan-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 export default function CreatorAnalytics() {
   const { donations } = useStore()
@@ -13,148 +36,217 @@ export default function CreatorAnalytics() {
     const map = new Map()
     donations
       .filter((d) => d.status === 'verified')
-      .forEach((d) => {
-        const prev = map.get(d.method) || 0
-        map.set(d.method, prev + d.amount)
-      })
+      .forEach((d) => map.set(d.method, (map.get(d.method) || 0) + d.amount))
     return [...map.entries()].sort((a, b) => b[1] - a[1])
   }, [donations])
 
   const byHour = useMemo(() => {
     const buckets = Array.from({ length: 8 }, (_, i) => ({
-      label: `${String(i * 3).padStart(2, '0')}:00`,
+      label: `${String(i * 3).padStart(2, '0')}`,
       value: 0,
     }))
     donations
       .filter((d) => d.status === 'verified')
       .forEach((d) => {
         const h = new Date(d.paidAt ?? d.createdAt).getHours()
-        const idx = Math.min(Math.floor(h / 3), 7)
-        buckets[idx].value += d.amount
+        buckets[Math.min(Math.floor(h / 3), 7)].value += d.amount
       })
     return buckets
   }, [donations])
 
   const maxHour = Math.max(...byHour.map((b) => b.value), 1)
   const totalMethod = byMethod.reduce((s, [, v]) => s + v, 0) || 1
+  const peakHour = byHour.reduce((a, b) => (b.value > a.value ? b : a), byHour[0])
 
-  // Deret harian dari donasi nyata. Semua KPI di bawah diturunkan dari sini,
-  // jadi angka chart dan kartu ringkasan tidak mungkin berbeda sumber.
-  // Satu panggilan menghasilkan deret + jumlah transaksi, jadi chart dan KPI
-  // dijamin memakai rentang waktu yang sama persis.
+  // Deret harian dari donasi nyata. Semua KPI diturunkan dari sini, jadi angka
+  // chart dan kartu ringkasan tidak mungkin berbeda sumber.
   const { series, count: count14d } = useMemo(() => dailyStats(donations, 14), [donations])
   const total14d = useMemo(() => seriesTotal(series), [series])
   const peak14d = useMemo(() => seriesPeak(series), [series])
 
+  // Bandingkan 7 hari terakhir dengan 7 hari sebelumnya untuk arah tren.
+  const thisWeek = series.slice(7).reduce((s, d) => s + d.value, 0)
+  const lastWeek = series.slice(0, 7).reduce((s, d) => s + d.value, 0)
+  const delta = lastWeek ? Math.round(((thisWeek - lastWeek) / lastWeek) * 100) : thisWeek ? 100 : 0
+  const deltaUp = delta >= 0
+
   return (
-    <div className="space-y-7 animate-fade-up">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[12px] font-bold uppercase tracking-wider text-jago-600">Wawasan</p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Analitik</h1>
-          <p className="mt-1 text-sm text-slate-500">Tren dukungan dan perilaku pendukung.</p>
+          <h1 className="text-[26px] font-extrabold tracking-tight text-slate-900">Analitik</h1>
+          <p className="mt-1 text-[13px] text-slate-500">
+            Tren dukungan dan perilaku pendukung.
+          </p>
         </div>
-        <button className="btn-ghost">
+        <button onClick={() => downloadReport(series)} className="btn-ghost">
           <Download className="h-4 w-4" /> Unduh laporan
         </button>
       </div>
 
-      {/* KPI di sini sengaja BEDA dari Dashboard: Dashboard menjawab "berapa
-          totalnya", Analitik menjawab "bagaimana trennya". Mengulang angka yang
-          sama di dua halaman hanya menambah bacaan tanpa menambah informasi. */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* KPI sengaja BEDA dari Dashboard: Dashboard menjawab "berapa totalnya",
+          Analitik menjawab "bagaimana trennya". */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: 'Total 14 hari', value: rupiah(total14d), icon: TrendingUp, tone: 'bg-jago-50 text-jago-700' },
-          { label: 'Rata-rata per hari', value: rupiah(Math.round(total14d / 14)), icon: Clock, tone: 'bg-slate-50 text-slate-700' },
+          {
+            label: 'Total 14 hari',
+            value: rupiah(total14d),
+            icon: TrendingUp,
+            tone: 'bg-jago-50 text-jago-700',
+            delta,
+          },
+          { label: 'Rata-rata per hari', value: rupiah(Math.round(total14d / 14)), icon: Clock, tone: 'bg-slate-100 text-slate-600' },
           { label: 'Hari terbaik', value: rupiah(peak14d, { compact: true }), icon: Wallet, tone: 'bg-sawer-50 text-sawer-600' },
           { label: 'Transaksi 14 hari', value: numberID(count14d), icon: Users, tone: 'bg-emerald-50 text-emerald-600' },
-        ].map(({ label, value, icon: Icon, tone }) => (
-          <div key={label} className="card-gradient p-4 sm:p-5">
-            <div className={`grid h-10 w-10 place-items-center rounded-xl ${tone}`}>
-              <Icon className="h-[18px] w-[18px]" />
+        ].map(({ label, value, icon: Icon, tone, delta: d }) => (
+          <div key={label} className="card p-4">
+            <div className="flex items-center justify-between">
+              <span className={`grid h-9 w-9 place-items-center rounded-xl ${tone}`}>
+                <Icon className="h-[17px] w-[17px]" />
+              </span>
+              {d != null && (
+                <span
+                  className={`flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    deltaUp ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                  }`}
+                >
+                  {deltaUp ? (
+                    <ArrowUpRight className="h-3 w-3" />
+                  ) : (
+                    <ArrowDownRight className="h-3 w-3" />
+                  )}
+                  {Math.abs(d)}%
+                </span>
+              )}
             </div>
-            <p className="mt-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
-            <p className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">{value}</p>
+            <p className="eyebrow mt-3">{label}</p>
+            <p className="num mt-0.5 text-[20px] font-extrabold text-slate-900">{value}</p>
           </div>
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="card-gradient p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
+      {/* Insight otomatis */}
+      <div className="card flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3.5">
+        <span className="flex items-center gap-2 text-[12.5px] font-bold text-slate-900">
+          <Sparkles className="h-4 w-4 text-sawer-500" /> Ringkasan
+        </span>
+        <span className="text-[12.5px] text-slate-600">
+          Minggu ini{' '}
+          <b className="num text-slate-900">{rupiah(thisWeek, { compact: true })}</b>{' '}
+          {deltaUp ? 'naik' : 'turun'}{' '}
+          <b className={deltaUp ? 'text-emerald-600' : 'text-rose-600'}>{Math.abs(delta)}%</b> dari
+          minggu sebelumnya.
+        </span>
+        {peakHour.value > 0 && (
+          <span className="text-[12.5px] text-slate-600">
+            Jam paling ramai sekitar{' '}
+            <b className="text-slate-900">
+              {peakHour.label}.00–{String(Number(peakHour.label) + 3).padStart(2, '0')}.00
+            </b>
+            .
+          </span>
+        )}
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <section className="panel lg:col-span-2">
+          <div className="panel-head">
             <div>
-              <h2 className="text-[16px] font-bold text-slate-900">Nilai dukungan harian</h2>
-              <p className="text-[12px] text-slate-500">14 hari terakhir · puncak {rupiah(peak14d, { compact: true })}</p>
+              <h2 className="text-[15px] font-bold text-slate-900">Nilai dukungan harian</h2>
+              <p className="text-[12px] text-slate-500">
+                14 hari terakhir · puncak {rupiah(peak14d, { compact: true })}
+              </p>
             </div>
             <BarChart3 className="h-5 w-5 text-slate-300" />
           </div>
-          <RevenueChart data={series} height={220} />
-        </div>
+          <div className="p-5">
+            <RevenueChart data={series} height={200} compact />
+          </div>
+        </section>
 
-        <div className="card-gradient p-5">
-          <h2 className="text-[16px] font-bold text-slate-900">Metode pembayaran</h2>
-          <p className="mb-5 text-[12px] text-slate-500">Berdasarkan nilai terverifikasi</p>
-          <div className="space-y-4">
-            {byMethod.map(([method, value]) => {
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2 className="text-[15px] font-bold text-slate-900">Metode pembayaran</h2>
+              <p className="text-[12px] text-slate-500">Berdasarkan nilai terverifikasi</p>
+            </div>
+          </div>
+          <div className="space-y-4 p-5">
+            {byMethod.length === 0 && (
+              <p className="text-[12px] text-slate-500">Belum ada data pembayaran.</p>
+            )}
+            {byMethod.map(([method, value], i) => {
               const pct = Math.round((value / totalMethod) * 100)
+              const colors = ['from-jago-400 to-jago-600', 'from-sawer-300 to-sawer-500', 'from-emerald-400 to-emerald-600', 'from-violet-400 to-violet-600']
               return (
                 <div key={method}>
                   <div className="flex items-center justify-between text-[12px]">
                     <span className="font-bold text-slate-700">{method}</span>
-                    <span className="font-semibold text-slate-500">{pct}%</span>
+                    <span className="num font-semibold text-slate-500">{pct}%</span>
                   </div>
-                  <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-slate-100">
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-jago-400 to-jago-600"
+                      className={`h-full rounded-full bg-gradient-to-r ${colors[i % colors.length]}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-400">{rupiah(value)}</p>
+                  <p className="num mt-1 text-[11px] text-slate-400">{rupiah(value)}</p>
                 </div>
               )
             })}
           </div>
-        </div>
+        </section>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card-gradient p-5">
-          <h2 className="text-[16px] font-bold text-slate-900">Jam ramai dukungan</h2>
-          <p className="mb-5 text-[12px] text-slate-500">Distribusi per 3 jam</p>
-          <div className="flex items-end gap-3">
-            {byHour.map((b) => (
-              <div key={b.label} className="group flex flex-1 flex-col items-center gap-2">
-                <div className="relative flex h-32 w-full items-end overflow-hidden rounded-xl bg-slate-50 px-1">
-                  <div
-                    className="w-full rounded-t-lg bg-gradient-to-t from-jago-200 to-jago-500 transition-all group-hover:from-jago-300 group-hover:to-jago-600"
-                    style={{ height: `${Math.max((b.value / maxHour) * 100, 3)}%` }}
-                    title={rupiah(b.value)}
-                  />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2 className="text-[15px] font-bold text-slate-900">Jam ramai dukungan</h2>
+              <p className="text-[12px] text-slate-500">Distribusi per 3 jam</p>
+            </div>
+          </div>
+          <div className="p-5">
+            <div className="flex items-end gap-2">
+              {byHour.map((b) => (
+                <div key={b.label} className="group flex flex-1 flex-col items-center gap-2">
+                  <span className="num text-[10px] font-bold text-slate-400 opacity-0 transition group-hover:opacity-100">
+                    {rupiah(b.value, { compact: true })}
+                  </span>
+                  <div className="flex h-28 w-full items-end overflow-hidden rounded-lg bg-slate-50 px-1">
+                    <div
+                      className="w-full rounded-t-md bg-gradient-to-t from-jago-300 to-jago-500 transition-all group-hover:from-jago-400 group-hover:to-jago-600"
+                      style={{ height: `${Math.max((b.value / maxHour) * 100, 4)}%` }}
+                      title={rupiah(b.value)}
+                    />
+                  </div>
+                  <span className="text-[10px] font-semibold text-slate-400">{b.label}</span>
                 </div>
-                <span className="text-[10px] font-semibold text-slate-400">{b.label}</span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div className="card-gradient overflow-hidden">
-          <div className="border-b border-slate-100 px-5 py-4">
-            <h2 className="text-[16px] font-bold text-slate-900">Donasi terakhir</h2>
+        <section className="panel">
+          <div className="panel-head">
+            <h2 className="text-[15px] font-bold text-slate-900">Donasi terakhir</h2>
           </div>
-          <div className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100">
             {donations.slice(0, 5).map((d) => (
-              <div key={d.id} className="flex items-center gap-3 px-5 py-3 transition hover:bg-slate-50/60">
+              <li key={d.id} className="flex items-center gap-3 px-5 py-3 transition hover:bg-slate-50/70">
                 <Avatar name={d.name} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-bold text-slate-900">{d.name}</p>
                   <p className="text-[11px] text-slate-400">{timeAgo(d.createdAt)}</p>
                 </div>
-                <span className="text-[13px] font-extrabold text-slate-900">{rupiah(d.amount)}</span>
-              </div>
+                <span className="num text-[13px] font-extrabold text-slate-900">
+                  {rupiah(d.amount)}
+                </span>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       </div>
     </div>
   )

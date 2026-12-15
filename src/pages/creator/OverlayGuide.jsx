@@ -84,9 +84,9 @@ export default function OverlayGuide({ urls }) {
   return (
     <div className="space-y-5">
       {/* URL per jenis overlay */}
-      <div className="card-gradient overflow-hidden">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="text-sm font-extrabold text-slate-900">URL overlay</h2>
+      <div className="panel">
+        <div className="panel-head">
+          <h2 className="text-[15px] font-bold text-slate-900">URL overlay</h2>
           <p className="text-[12px] text-slate-500">
             Salin URL sesuai overlay yang ingin dipasang. Setiap overlay punya URL sendiri.
           </p>
@@ -128,8 +128,8 @@ export default function OverlayGuide({ urls }) {
       </div>
 
       {/* Panduan per software */}
-      <div className="card-gradient overflow-hidden">
-        <div className="flex gap-1 border-b border-slate-100 px-3 py-2">
+      <div className="panel">
+        <div className="flex flex-wrap gap-1 border-b border-slate-100 px-3 py-2">
           {GUIDES.map((g) => {
             const Icon = g.icon
             return (
@@ -161,10 +161,10 @@ export default function OverlayGuide({ urls }) {
       </div>
 
       {/* Troubleshooting */}
-      <div className="card-gradient overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4">
+      <div className="panel">
+        <div className="panel-head">
           <AlertTriangle className="h-4 w-4 text-sawer-500" />
-          <h2 className="text-sm font-extrabold text-slate-900">Jika alert tidak muncul</h2>
+          <h2 className="text-[15px] font-bold text-slate-900">Jika alert tidak muncul</h2>
         </div>
         <div className="divide-y divide-slate-100">
           {TROUBLESHOOT.map((t) => (
