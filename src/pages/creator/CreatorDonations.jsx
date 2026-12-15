@@ -80,7 +80,7 @@ function DonationActions({ d, onVerify, onReject, onReplay, onToggle, onReply })
           <button
             onClick={() => onReply(d)}
             title="Balas pesan pendukung"
-            className="rounded-lg bg-jago-50 p-2 text-jago-600 transition hover:bg-jago-100"
+            className="rounded-lg bg-slate-50 p-2 text-slate-900 transition hover:bg-slate-100"
           >
             <MessageSquareReply className="h-3.5 w-3.5" />
           </button>

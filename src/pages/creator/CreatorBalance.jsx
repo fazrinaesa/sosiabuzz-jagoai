@@ -114,7 +114,7 @@ export default function CreatorBalance() {
           value={rupiah(balance.earned)}
           sub={`Setelah biaya layanan ${rupiah(balance.serviceFee)}`}
           icon={ShieldCheck}
-          tone="bg-jago-50 text-jago-600"
+          tone="bg-slate-50 text-slate-900"
         />
         <Card
           label="Sudah dicairkan"
@@ -247,7 +247,7 @@ export default function CreatorBalance() {
                   <p className="text-[13px] font-extrabold text-slate-900">
                     {a.bank}
                     {a.isDefault && (
-                      <span className="ml-2 rounded bg-jago-100 px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-jago-700">
+                      <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-jago-700">
                         Utama
                       </span>
                     )}
@@ -258,7 +258,7 @@ export default function CreatorBalance() {
                 {a.verified ? (
                   <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
                 ) : (
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-sawer-500" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-slate-700" />
                 )}
               </div>
             ))}
@@ -311,7 +311,7 @@ export default function CreatorBalance() {
                 </p>
                 <button
                   onClick={() => setAmount(String(balance.available))}
-                  className="text-[11px] font-bold text-jago-600 hover:text-jago-700"
+                  className="text-[11px] font-bold text-slate-900 hover:text-jago-700"
                 >
                   Cairkan semua
                 </button>
@@ -343,13 +343,13 @@ export default function CreatorBalance() {
                       key={a.id}
                       onClick={() => setAccountId(a.id)}
                       className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition
-                        ${accountId === a.id ? 'border-jago-500 bg-jago-50 ring-2 ring-jago-100' : 'border-slate-200 hover:bg-slate-50'}`}
+                        ${accountId === a.id ? 'border-jago-500 bg-slate-50 ring-2 ring-jago-100' : 'border-slate-200 hover:bg-slate-50'}`}
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-[12.5px] font-extrabold text-slate-900">{a.bank}</p>
                         <p className="text-[11.5px] text-slate-500">{a.number}</p>
                       </div>
-                      {accountId === a.id && <Check className="h-4 w-4 shrink-0 text-jago-600" />}
+                      {accountId === a.id && <Check className="h-4 w-4 shrink-0 text-slate-900" />}
                     </button>
                   ))}
                 </div>

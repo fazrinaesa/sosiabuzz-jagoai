@@ -104,7 +104,7 @@ export default function CreatorOverlay() {
           <div className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
               <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                <MonitorPlay className="h-4 w-4 text-jago-600" /> Pratinjau
+                <MonitorPlay className="h-4 w-4 text-slate-900" /> Pratinjau
               </h2>
               <span className="chip bg-slate-100 text-slate-600">16:9 · 1080p</span>
             </div>
@@ -138,7 +138,7 @@ export default function CreatorOverlay() {
         <div className="space-y-4 lg:col-span-2">
           <div className="card p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <Sparkles className="h-4 w-4 text-sawer-500" /> URL Browser Source
+              <Sparkles className="h-4 w-4 text-slate-700" /> URL Browser Source
             </h2>
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
               <code className="min-w-0 flex-1 truncate text-[11.5px] text-slate-600" title={overlayUrl}>
@@ -146,7 +146,7 @@ export default function CreatorOverlay() {
               </code>
               <button
                 onClick={copy}
-                className="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-jago-600"
+                className="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900"
                 aria-label="Salin URL overlay"
               >
                 {copied ? (
@@ -178,7 +178,7 @@ export default function CreatorOverlay() {
 
           <div className="card p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <Sliders className="h-4 w-4 text-jago-600" /> Tampilan & perilaku alert
+              <Sliders className="h-4 w-4 text-slate-900" /> Tampilan & perilaku alert
             </h2>
 
             <div className="mt-4 space-y-4">
@@ -192,7 +192,7 @@ export default function CreatorOverlay() {
                       className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold transition
                         ${
                           settings.overlayTheme === t.id
-                            ? 'border-jago-500 bg-jago-50 text-jago-700 ring-2 ring-jago-100'
+                            ? 'border-jago-500 bg-slate-50 text-jago-700 ring-2 ring-jago-100'
                             : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                     >
@@ -209,7 +209,7 @@ export default function CreatorOverlay() {
 
               <div>
                 <label className="label">
-                  Durasi tampil · <b className="text-jago-600">{settings.alertDuration} detik</b>
+                  Durasi tampil · <b className="text-slate-900">{settings.alertDuration} detik</b>
                 </label>
                 <input
                   type="range"
@@ -247,7 +247,7 @@ export default function CreatorOverlay() {
                       aria-checked={Boolean(settings[key])}
                       onClick={() => updateSettings({ [key]: !settings[key] })}
                       className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition
-                        ${settings[key] ? 'bg-jago-600' : 'bg-slate-300'}`}
+                        ${settings[key] ? 'bg-slate-900' : 'bg-slate-300'}`}
                     >
                       <span
                         className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all

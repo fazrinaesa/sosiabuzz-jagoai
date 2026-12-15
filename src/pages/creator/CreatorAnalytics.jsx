@@ -75,7 +75,7 @@ export default function CreatorAnalytics() {
           { label: 'Transaksi 14 hari', value: numberID(count14d), icon: Users },
         ].map(({ label, value, icon: Icon }) => (
           <div key={label} className="card p-4 sm:p-5">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-jago-50 text-jago-600">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-slate-50 text-slate-900">
               <Icon className="h-[18px] w-[18px]" />
             </div>
             <p className="mt-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -132,7 +132,7 @@ export default function CreatorAnalytics() {
                     `flex-1` di dalam `h-40` menghasilkan tinggi 0. */}
                 <div className="relative flex h-32 w-full items-end">
                   <div
-                    className="w-full rounded-t-lg bg-gradient-to-t from-jago-200 to-jago-500 transition-all group-hover:from-jago-300 group-hover:to-jago-600"
+                    className="w-full rounded-t-lg bg-slate-200 transition-all group-hover:from-jago-300 group-hover:to-jago-600"
                     style={{ height: `${Math.max((b.value / maxHour) * 100, 3)}%` }}
                     title={rupiah(b.value)}
                   />

@@ -26,7 +26,7 @@ function Toggle({ checked, onChange, label, description }) {
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition
-          ${checked ? 'bg-jago-600' : 'bg-slate-300'}`}
+          ${checked ? 'bg-slate-900' : 'bg-slate-300'}`}
       >
         <span
           className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all
@@ -95,7 +95,7 @@ export default function CreatorSettings() {
       {tab === 'profil' && (
         <section className="card p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-            <User className="h-4 w-4 text-jago-600" /> Profil kreator
+            <User className="h-4 w-4 text-slate-900" /> Profil kreator
           </h2>
           <div className="mt-4 flex items-center gap-4">
             <Avatar name={creator.displayName} emoji={creator.avatarEmoji} size="xl" />
@@ -129,7 +129,7 @@ export default function CreatorSettings() {
         <div className="space-y-6">
           <section className="card p-4 sm:p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <CreditCard className="h-4 w-4 text-jago-600" /> Aturan donasi
+              <CreditCard className="h-4 w-4 text-slate-900" /> Aturan donasi
             </h2>
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -219,7 +219,7 @@ export default function CreatorSettings() {
                     onClick={() => updateSettings({ serviceFeeBorneBy: opt.id })}
                     className={`rounded-xl border px-3.5 py-2.5 text-left transition
                       ${settings.serviceFeeBorneBy === opt.id
-                        ? 'border-jago-500 bg-jago-50 ring-2 ring-jago-100'
+                        ? 'border-jago-500 bg-slate-50 ring-2 ring-jago-100'
                         : 'border-slate-200 hover:bg-slate-50'}`}
                   >
                     <p className="text-[12.5px] font-extrabold text-slate-900">{opt.label}</p>
@@ -232,7 +232,7 @@ export default function CreatorSettings() {
 
           <section className="card p-4 sm:p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <CreditCard className="h-4 w-4 text-jago-600" /> Metode pembayaran
+              <CreditCard className="h-4 w-4 text-slate-900" /> Metode pembayaran
             </h2>
             <p className="mt-1 text-[12px] text-slate-500">
               Disediakan oleh JagoAI Pay. QRIS mencakup OVO, ShopeePay, DANA, GoPay, dan m-banking.
@@ -265,7 +265,7 @@ export default function CreatorSettings() {
       {tab === 'notifikasi' && (
         <section className="card p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-            <Bell className="h-4 w-4 text-sawer-500" /> Notifikasi
+            <Bell className="h-4 w-4 text-slate-700" /> Notifikasi
           </h2>
           <div className="mt-2 divide-y divide-slate-100">
             <Toggle
@@ -277,7 +277,7 @@ export default function CreatorSettings() {
           </div>
           <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-slate-500">
             Suara alert, Text-to-Speech, dan animasi GIF diatur di halaman{' '}
-            <Link to="/kreator/overlay" className="font-bold text-jago-600 hover:underline">
+            <Link to="/kreator/overlay" className="font-bold text-slate-900 hover:underline">
               Overlay Live
             </Link>
             .
@@ -319,7 +319,7 @@ export default function CreatorSettings() {
       )}
 
       {/* Pintasan ke halaman yang mengatur sisanya */}
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-dashed border-jago-200 bg-jago-50/50 px-4 py-3.5">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-3.5">
         <Link
           to="/kreator/overlay"
           className="flex items-center gap-1.5 text-[12px] font-bold text-jago-700 hover:underline"

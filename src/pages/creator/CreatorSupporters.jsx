@@ -46,7 +46,7 @@ export default function CreatorSupporters() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { label: 'Total pendukung', value: numberID(supporters.length), icon: Users, tone: 'bg-jago-50 text-jago-600' },
+          { label: 'Total pendukung', value: numberID(supporters.length), icon: Users, tone: 'bg-slate-50 text-slate-900' },
           {
             label: 'Total dukungan',
             value: rupiah(supporters.reduce((s, x) => s + x.total, 0)),

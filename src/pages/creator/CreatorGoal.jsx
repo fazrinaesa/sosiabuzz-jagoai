@@ -68,7 +68,7 @@ export default function CreatorGoal() {
           <div className="shrink-0 text-right">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-extrabold
-                ${hidden ? 'bg-slate-100 text-slate-500' : pct >= 100 ? 'bg-emerald-50 text-emerald-700' : 'bg-jago-50 text-jago-700'}`}
+                ${hidden ? 'bg-slate-100 text-slate-500' : pct >= 100 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-50 text-jago-700'}`}
             >
               <TrendingUp className="h-3 w-3" />
               {hidden ? '—' : pct >= 100 ? 'Tercapai' : `${pct}%`}
@@ -81,7 +81,7 @@ export default function CreatorGoal() {
             className={`h-full rounded-full transition-all ${
               pct >= 100
                 ? 'bg-gradient-to-r from-emerald-400 to-emerald-600'
-                : 'bg-gradient-to-r from-jago-500 to-jago-700'
+                : 'bg-gradient-to-r bg-slate-900'
             }`}
             style={{ width: `${Math.min(pct, 100)}%` }}
           />
@@ -99,7 +99,7 @@ export default function CreatorGoal() {
         <div className="space-y-6 lg:col-span-2">
           <section className="card p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <Target className="h-4 w-4 text-jago-600" /> Detail target
+              <Target className="h-4 w-4 text-slate-900" /> Detail target
             </h2>
 
             <div className="mt-4 space-y-4">
@@ -144,7 +144,7 @@ export default function CreatorGoal() {
         <div className="space-y-6">
           <section className="card p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <Eye className="h-4 w-4 text-jago-600" /> Tampilan
+              <Eye className="h-4 w-4 text-slate-900" /> Tampilan
             </h2>
 
             <div className="mt-3 divide-y divide-slate-100">
@@ -155,7 +155,7 @@ export default function CreatorGoal() {
                   aria-checked={!hidden}
                   onClick={() => updateGoal({ target: hidden ? 15_000_000 : 0 })}
                   className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition
-                    ${!hidden ? 'bg-jago-600' : 'bg-slate-300'}`}
+                    ${!hidden ? 'bg-slate-900' : 'bg-slate-300'}`}
                 >
                   <span
                     className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all
