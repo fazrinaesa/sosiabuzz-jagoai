@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { rupiah } from '../lib/format'
 
-export default function RevenueChart({ data, height = 180 }) {
+export default function RevenueChart({ data, height = 160 }) {
   const { points, area, max } = useMemo(() => {
     const max = Math.max(...data.map((d) => d.value), 1)
     const w = 100
@@ -9,7 +9,7 @@ export default function RevenueChart({ data, height = 180 }) {
     const step = w / Math.max(data.length - 1, 1)
     const pts = data.map((d, i) => {
       const x = i * step
-      const y = h - (d.value / max) * h * 0.86 - 4
+      const y = h - (d.value / max) * h * 0.82 - 6
       return [x, y]
     })
     const line = pts.map(([x, y]) => `${x},${y}`).join(' ')
@@ -28,12 +28,12 @@ export default function RevenueChart({ data, height = 180 }) {
         >
           <defs>
             <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#5b8bd0" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#5b8bd0" stopOpacity="0" />
+              <stop offset="0%" stopColor="#3b6fb5" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="#3b6fb5" stopOpacity="0" />
             </linearGradient>
           </defs>
 
-          {[0, 25, 50, 75, 100].map((y) => (
+          {[0, 33, 66, 100].map((y) => (
             <line
               key={y}
               x1="0"
@@ -51,7 +51,7 @@ export default function RevenueChart({ data, height = 180 }) {
             points={points}
             fill="none"
             stroke="#2f5bb7"
-            strokeWidth="2"
+            strokeWidth="2.5"
             strokeLinejoin="round"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"

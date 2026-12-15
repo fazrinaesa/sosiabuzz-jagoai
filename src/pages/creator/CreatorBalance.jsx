@@ -23,7 +23,7 @@ const STATUS = {
 
 function Card({ label, value, sub, icon: Icon, tone }) {
   return (
-    <div className="card flex items-start gap-3 p-4 sm:p-5">
+    <div className="card-gradient flex items-start gap-3 p-4 sm:p-5">
       <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tone}`}>
         <Icon className="h-[18px] w-[18px]" />
       </div>
@@ -75,12 +75,12 @@ export default function CreatorBalance() {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Saldo & Pencairan</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Dana dari dukungan yang sudah terverifikasi.
-          </p>
+          <p className="text-[12px] font-bold uppercase tracking-wider text-jago-600">Keuangan</p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Saldo & Pencairan</h1>
+          <p className="mt-1 text-sm text-slate-500">Dana dari dukungan yang sudah terverifikasi.</p>
         </div>
         <button
           onClick={() => {
@@ -88,7 +88,7 @@ export default function CreatorBalance() {
             setOpen(true)
           }}
           disabled={balance.available < MIN_PAYOUT}
-          className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn-primary shadow-md shadow-jago-500/25 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ArrowDownToLine className="h-4 w-4" /> Cairkan dana
         </button>
@@ -100,44 +100,44 @@ export default function CreatorBalance() {
           value={rupiah(balance.available)}
           sub={balance.available < MIN_PAYOUT ? `Minimal cair ${rupiah(MIN_PAYOUT)}` : 'Siap dicairkan'}
           icon={Wallet}
-          tone="bg-emerald-50 text-emerald-600"
+          tone="bg-gradient-to-br from-emerald-50 to-white text-emerald-600"
         />
         <Card
           label="Sedang diproses"
           value={rupiah(balance.inFlight)}
           sub={balance.inFlight ? 'Menunggu transfer bank' : 'Tidak ada'}
           icon={Clock}
-          tone="bg-sawer-50 text-sawer-600"
+          tone="bg-gradient-to-br from-sawer-50 to-white text-sawer-600"
         />
         <Card
           label="Total penghasilan"
           value={rupiah(balance.earned)}
           sub={`Setelah biaya layanan ${rupiah(balance.serviceFee)}`}
           icon={ShieldCheck}
-          tone="bg-slate-50 text-slate-900"
+          tone="bg-gradient-to-br from-jago-50 to-white text-jago-700"
         />
         <Card
           label="Sudah dicairkan"
           value={rupiah(balance.totalWithdrawn)}
           sub={`${payouts.filter((p) => p.status === 'completed').length} pencairan`}
           icon={ArrowDownToLine}
-          tone="bg-slate-100 text-slate-600"
+          tone="bg-gradient-to-br from-slate-100 to-white text-slate-600"
         />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Riwayat */}
-        <div className="card overflow-hidden lg:col-span-2">
+        <div className="card-gradient overflow-hidden lg:col-span-2">
           <div className="border-b border-slate-100 px-5 py-4">
-            <h2 className="text-sm font-extrabold text-slate-900">Riwayat pencairan</h2>
+            <h2 className="text-[16px] font-bold text-slate-900">Riwayat pencairan</h2>
             <p className="text-[12px] text-slate-500">Cocokkan dengan mutasi rekening bank.</p>
           </div>
           {payouts.length === 0 ? (
-            <div className="px-5 py-12 text-center">
-              <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-slate-100">
-                <ArrowDownToLine className="h-5 w-5 text-slate-400" />
+            <div className="px-5 py-14 text-center">
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-slate-100 to-white shadow-sm">
+                <ArrowDownToLine className="h-6 w-6 text-slate-400" />
               </div>
-              <p className="mt-3 text-[13px] font-bold text-slate-700">Belum ada pencairan</p>
+              <p className="mt-4 text-[14px] font-bold text-slate-900">Belum ada pencairan</p>
               <p className="mt-1 text-[12px] text-slate-500">
                 Dana yang sudah dicairkan akan muncul di sini.
               </p>
@@ -217,19 +217,21 @@ export default function CreatorBalance() {
         </div>
 
         {/* Rekening tujuan */}
-        <div className="card overflow-hidden">
+        <div className="card-gradient overflow-hidden">
           <div className="border-b border-slate-100 px-5 py-4">
-            <h2 className="text-sm font-extrabold text-slate-900">Rekening tujuan</h2>
+            <h2 className="text-[16px] font-bold text-slate-900">Rekening tujuan</h2>
           </div>
           <div className="divide-y divide-slate-100">
             {payoutAccounts.length === 0 && (
-              <div className="px-5 py-6 text-center">
-                <Building2 className="mx-auto h-5 w-5 text-slate-300" />
-                <p className="mt-2 text-[12px] font-bold text-slate-700">Belum ada rekening</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+              <div className="px-5 py-10 text-center">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-slate-100 to-white shadow-sm">
+                  <Building2 className="h-6 w-6 text-slate-400" />
+                </div>
+                <p className="mt-4 text-[14px] font-bold text-slate-900">Belum ada rekening</p>
+                <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
                   Tambahkan rekening dulu sebelum mencairkan dana.
                 </p>
-                <a href="/kreator/pengaturan" className="btn-soft mt-2.5 !py-1.5 !text-[11.5px]">
+                <a href="/kreator/pengaturan" className="btn-soft mt-3 !py-1.5 !text-[11.5px]">
                   Tambah rekening
                 </a>
               </div>
@@ -282,7 +284,7 @@ export default function CreatorBalance() {
             <p className="mx-auto mt-1 max-w-[280px] text-[12.5px] leading-relaxed text-slate-500">
               {rupiah(value)} sedang diproses ke {account?.bank}. Estimasi cair 1 hari kerja.
             </p>
-            <button onClick={() => setOpen(false)} className="btn-primary mt-5 w-full">
+            <button onClick={() => setOpen(false)} className="btn-primary shadow-md shadow-jago-500/25 mt-5 w-full">
               Selesai
             </button>
           </div>
@@ -410,7 +412,7 @@ export default function CreatorBalance() {
               <button
                 onClick={submit}
                 disabled={!canSubmit}
-                className="btn-primary flex-1 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-primary shadow-md shadow-jago-500/25 flex-1 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cairkan
               </button>

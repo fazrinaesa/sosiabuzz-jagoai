@@ -33,13 +33,11 @@ export default function RoleSwitcher() {
   )
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2 print:hidden">
+    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 print:hidden sm:bottom-5 sm:right-5">
       {open && (
-        <div className="w-56 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lift animate-float-in">
+        <div className="mb-1 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-lift backdrop-blur-md animate-float-in">
           <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-2.5">
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-              Pindah peran
-            </p>
+            <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Pindah peran</p>
             <button
               onClick={() => setOpen(false)}
               className="rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
@@ -76,9 +74,9 @@ export default function RoleSwitcher() {
 
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-[12px] font-semibold text-slate-700 shadow-soft transition hover:bg-slate-50"
+        className="flex items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-[11px] font-semibold text-slate-700 shadow-soft backdrop-blur-sm transition hover:bg-slate-50 sm:px-3.5 sm:py-2 sm:text-[12px]"
       >
-        <LayoutGrid className="h-4 w-4" />
+        <LayoutGrid className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         Pindah peran
       </button>
     </div>

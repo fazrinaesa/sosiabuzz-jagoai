@@ -84,7 +84,7 @@ export default function OverlayGuide({ urls }) {
   return (
     <div className="space-y-5">
       {/* URL per jenis overlay */}
-      <div className="card overflow-hidden">
+      <div className="card-gradient overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4">
           <h2 className="text-sm font-extrabold text-slate-900">URL overlay</h2>
           <p className="text-[12px] text-slate-500">
@@ -128,7 +128,7 @@ export default function OverlayGuide({ urls }) {
       </div>
 
       {/* Panduan per software */}
-      <div className="card overflow-hidden">
+      <div className="card-gradient overflow-hidden">
         <div className="flex gap-1 border-b border-slate-100 px-3 py-2">
           {GUIDES.map((g) => {
             const Icon = g.icon
@@ -161,7 +161,7 @@ export default function OverlayGuide({ urls }) {
       </div>
 
       {/* Troubleshooting */}
-      <div className="card overflow-hidden">
+      <div className="card-gradient overflow-hidden">
         <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4">
           <AlertTriangle className="h-4 w-4 text-sawer-500" />
           <h2 className="text-sm font-extrabold text-slate-900">Jika alert tidak muncul</h2>

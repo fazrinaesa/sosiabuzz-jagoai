@@ -26,7 +26,7 @@ function Toggle({ checked, onChange, label, description }) {
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition
-          ${checked ? 'bg-slate-900' : 'bg-slate-300'}`}
+          ${checked ? 'bg-jago-600' : 'bg-slate-300'}`}
       >
         <span
           className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all
@@ -35,11 +35,7 @@ function Toggle({ checked, onChange, label, description }) {
       </button>
       <span className="min-w-0">
         <span className="block text-[13px] font-bold text-slate-800">{label}</span>
-        {description && (
-          <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">
-            {description}
-          </span>
-        )}
+        {description && <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">{description}</span>}
       </span>
     </label>
   )
@@ -63,15 +59,15 @@ export default function CreatorSettings() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-up">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Pengaturan</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Profil, aturan donasi, dan notifikasi. Tampilan alert diatur di halaman Overlay.
-          </p>
+          <p className="text-[12px] font-bold uppercase tracking-wider text-jago-600">Konfigurasi</p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Pengaturan</h1>
+          <p className="mt-1 text-sm text-slate-500">Profil, aturan donasi, dan notifikasi. Tampilan alert diatur di halaman Overlay.</p>
         </div>
-        <button onClick={save} className="btn-primary">
+        <button onClick={save} className="btn-primary shadow-md shadow-jago-500/25">
           {saved ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
           {saved ? 'Tersimpan' : 'Simpan perubahan'}
         </button>
@@ -93,18 +89,18 @@ export default function CreatorSettings() {
 
       {/* ---------- PROFIL ---------- */}
       {tab === 'profil' && (
-        <section className="card p-4 sm:p-5">
-          <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-            <User className="h-4 w-4 text-slate-900" /> Profil kreator
+        <section className="card-gradient p-4 sm:p-5">
+          <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
+            <User className="h-5 w-5 text-jago-600" /> Profil kreator
           </h2>
-          <div className="mt-4 flex items-center gap-4">
+          <div className="mt-5 flex items-center gap-4">
             <Avatar name={creator.displayName} emoji={creator.avatarEmoji} size="xl" />
             <div>
               <button className="btn-ghost !py-1.5 !text-[12px]">Ganti avatar</button>
               <p className="mt-1.5 text-[11px] text-slate-400">PNG/JPG, maks 2 MB</p>
             </div>
           </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label">Nama tampilan</label>
               <input className="input" defaultValue={creator.displayName} />
@@ -127,12 +123,12 @@ export default function CreatorSettings() {
       {/* ---------- DONASI ---------- */}
       {tab === 'donasi' && (
         <div className="space-y-6">
-          <section className="card p-4 sm:p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <CreditCard className="h-4 w-4 text-slate-900" /> Aturan donasi
+          <section className="card-gradient p-4 sm:p-5">
+            <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
+              <CreditCard className="h-5 w-5 text-jago-600" /> Aturan donasi
             </h2>
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="label">Nominal minimum</label>
                 <input
@@ -142,8 +138,7 @@ export default function CreatorSettings() {
                   onChange={(e) => updateSettings({ minAmount: Number(e.target.value) })}
                 />
                 <p className="mt-1.5 text-[11px] text-slate-400">
-                  Saat ini {rupiah(settings.minAmount)}. JagoAI Pay membatasi minimum Rp10.000 di
-                  sisi gateway.
+                  Saat ini {rupiah(settings.minAmount)}. JagoAI Pay membatasi minimum Rp10.000 di sisi gateway.
                 </p>
               </div>
               <div>
@@ -201,13 +196,12 @@ export default function CreatorSettings() {
                   className="input !bg-white"
                 />
                 <p className="mt-1.5 text-[11px] text-slate-400">
-                  {settings.bannedWords.length} kata aktif. Pesan tetap tersimpan utuh untuk audit,
-                  hanya tampilannya yang disensor.
+                  {settings.bannedWords.length} kata aktif. Pesan tetap tersimpan utuh untuk audit, hanya tampilannya yang disensor.
                 </p>
               </div>
             )}
 
-            <div className="mt-4 rounded-xl border border-slate-200 p-3.5">
+            <div className="mt-5 rounded-xl border border-slate-200 p-3.5">
               <label className="label">Biaya layanan 5% ditanggung oleh</label>
               <div className="mt-1 grid gap-2 sm:grid-cols-2">
                 {[
@@ -230,9 +224,9 @@ export default function CreatorSettings() {
             </div>
           </section>
 
-          <section className="card p-4 sm:p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <CreditCard className="h-4 w-4 text-slate-900" /> Metode pembayaran
+          <section className="card-gradient p-4 sm:p-5">
+            <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
+              <CreditCard className="h-5 w-5 text-jago-600" /> Metode pembayaran
             </h2>
             <p className="mt-1 text-[12px] text-slate-500">
               Disediakan oleh JagoAI Pay. QRIS mencakup OVO, ShopeePay, DANA, GoPay, dan m-banking.
@@ -241,9 +235,9 @@ export default function CreatorSettings() {
               {PAYMENT_METHODS.map((m) => (
                 <div
                   key={m.code}
-                  className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3"
+                  className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 transition hover:border-slate-300"
                 >
-                  <div className="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-[10px] font-extrabold text-slate-500">
+                  <div className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-slate-100 to-white text-[10px] font-extrabold text-slate-500 shadow-sm">
                     {m.label.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -251,9 +245,7 @@ export default function CreatorSettings() {
                     <p className="text-[11px] text-slate-500">{m.note}</p>
                   </div>
                   <span className="chip bg-emerald-50 text-emerald-700">Aktif</span>
-                  <span className="hidden text-[11px] font-semibold text-slate-400 sm:inline">
-                    {m.fee}
-                  </span>
+                  <span className="hidden text-[11px] font-semibold text-slate-400 sm:inline">{m.fee}</span>
                 </div>
               ))}
             </div>
@@ -263,9 +255,9 @@ export default function CreatorSettings() {
 
       {/* ---------- NOTIFIKASI ---------- */}
       {tab === 'notifikasi' && (
-        <section className="card p-4 sm:p-5">
-          <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-            <Bell className="h-4 w-4 text-slate-700" /> Notifikasi
+        <section className="card-gradient p-4 sm:p-5">
+          <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
+            <Bell className="h-5 w-5 text-jago-600" /> Notifikasi
           </h2>
           <div className="mt-2 divide-y divide-slate-100">
             <Toggle
@@ -275,22 +267,24 @@ export default function CreatorSettings() {
               description="Ringkasan harian dukungan masuk."
             />
           </div>
-          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-slate-500">
-            Suara alert, Text-to-Speech, dan animasi GIF diatur di halaman{' '}
-            <Link to="/kreator/overlay" className="font-bold text-slate-900 hover:underline">
-              Overlay Live
-            </Link>
-            .
-          </p>
+          <div className="mt-4 rounded-2xl bg-gradient-to-br from-jago-50 to-white p-4">
+            <p className="text-[11.5px] leading-relaxed text-slate-600">
+              Suara alert, Text-to-Speech, dan animasi GIF diatur di halaman{' '}
+              <Link to="/kreator/overlay" className="font-bold text-jago-700 hover:underline">
+                Overlay Live
+              </Link>
+              .
+            </p>
+          </div>
         </section>
       )}
 
       {/* ---------- KEAMANAN ---------- */}
       {tab === 'keamanan' && (
         <div className="space-y-6">
-          <section className="card p-4 sm:p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" /> Keamanan
+          <section className="card-gradient p-4 sm:p-5">
+            <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
+              <ShieldCheck className="h-5 w-5 text-emerald-600" /> Keamanan
             </h2>
             <div className="mt-3 space-y-2 text-[12.5px]">
               <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5">
@@ -304,9 +298,9 @@ export default function CreatorSettings() {
             </div>
           </section>
 
-          <section className="card border-rose-200 p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-rose-700">
-              <AlertTriangle className="h-4 w-4" /> Zona berbahaya
+          <section className="card-gradient border-rose-200 p-5">
+            <h2 className="flex items-center gap-2 text-[16px] font-bold text-rose-700">
+              <AlertTriangle className="h-5 w-5" /> Zona berbahaya
             </h2>
             <p className="mt-2 text-[12px] leading-relaxed text-slate-500">
               Reset semua data demo (donasi, pengaturan, antrean overlay) ke kondisi awal.
@@ -320,17 +314,11 @@ export default function CreatorSettings() {
 
       {/* Pintasan ke halaman yang mengatur sisanya */}
       <div className="flex flex-wrap gap-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-3.5">
-        <Link
-          to="/kreator/overlay"
-          className="flex items-center gap-1.5 text-[12px] font-bold text-jago-700 hover:underline"
-        >
+        <Link to="/kreator/overlay" className="flex items-center gap-1.5 text-[12px] font-bold text-jago-700 hover:underline">
           <Sliders className="h-3.5 w-3.5" /> Atur tampilan & perilaku alert
         </Link>
         <span className="text-slate-300">·</span>
-        <Link
-          to="/kreator/target"
-          className="flex items-center gap-1.5 text-[12px] font-bold text-jago-700 hover:underline"
-        >
+        <Link to="/kreator/target" className="flex items-center gap-1.5 text-[12px] font-bold text-jago-700 hover:underline">
           <LinkIcon className="h-3.5 w-3.5" /> Atur target dukungan
         </Link>
       </div>

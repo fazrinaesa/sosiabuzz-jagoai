@@ -70,13 +70,13 @@ export default function CreatorOverlay() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-up">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Overlay Live</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Tampilkan alert donasi di OBS, TikTok LIVE Studio, atau Streamlabs.
-          </p>
+          <p className="text-[12px] font-bold uppercase tracking-wider text-jago-600">Streaming</p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Overlay Live</h1>
+          <p className="mt-1 text-sm text-slate-500">Tampilkan alert donasi di OBS, TikTok LIVE Studio, atau Streamlabs.</p>
         </div>
         <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
           {[
@@ -98,194 +98,170 @@ export default function CreatorOverlay() {
       {tab === 'panduan' ? (
         <OverlayGuide urls={overlayKinds} />
       ) : (
-      <div className="grid gap-6 lg:grid-cols-5">
-        {/* Preview */}
-        <div className="lg:col-span-3">
-          <div className="card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-              <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                <MonitorPlay className="h-4 w-4 text-slate-900" /> Pratinjau
+        <div className="grid gap-6 lg:grid-cols-5">
+          {/* Preview */}
+          <div className="lg:col-span-3">
+            <div className="card-gradient overflow-hidden">
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
+                  <MonitorPlay className="h-5 w-5 text-jago-600" /> Pratinjau
+                </h2>
+                <span className="chip bg-slate-100 text-slate-600">16:9 · 1080p</span>
+              </div>
+
+              <div
+                className="relative grid aspect-video place-items-center border-t border-slate-100 p-6"
+                style={{
+                  background:
+                    'radial-gradient(circle at 30% 20%, #1e3a8a 0%, #0f172a 45%, #020617 100%)',
+                }}
+              >
+                <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-lg shadow-red-600/30">
+                  <Radio className="h-3 w-3" /> Live
+                </div>
+                <div className="absolute right-4 top-4 rounded-lg bg-black/40 px-2 py-1 text-[10px] font-bold text-white/60">
+                  pratinjau overlay
+                </div>
+
+                <div className="w-full max-w-full scale-95 md:max-w-[520px] md:scale-[0.92]">
+                  <AlertCard donation={sample} theme={theme} progress={0.45} />
+                </div>
+
+                <p className="absolute bottom-4 text-[11px] font-semibold text-white/60">
+                  Latar di sini hanya pratinjau — di OBS latarnya transparan
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Settings */}
+          <div className="space-y-4 lg:col-span-2">
+            <div className="card-gradient p-5">
+              <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
+                <Sparkles className="h-5 w-5 text-sawer-500" /> URL Browser Source
               </h2>
-              <span className="chip bg-slate-100 text-slate-600">16:9 · 1080p</span>
-            </div>
-
-            <div
-              className="relative grid aspect-video place-items-center border-t border-slate-100 p-6"
-              style={{
-                background:
-                  'radial-gradient(circle at 30% 20%, #1e3a8a 0%, #0f172a 45%, #020617 100%)',
-              }}
-            >
-              <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
-                <Radio className="h-3 w-3" /> Live
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <code className="min-w-0 flex-1 truncate text-[11.5px] text-slate-600" title={overlayUrl}>
+                  {overlayUrl}
+                </code>
+                <button
+                  onClick={copy}
+                  className="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900 hover:shadow-sm"
+                  aria-label="Salin URL overlay"
+                >
+                  {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                </button>
               </div>
-              <div className="absolute right-4 top-4 rounded-lg bg-black/40 px-2 py-1 text-[10px] font-bold text-white/60">
-                pratinjau overlay
+              <div className="mt-3 flex gap-2">
+                <a href={overlayUrl} target="_blank" rel="noreferrer" className="btn-ghost min-w-0 flex-1 !text-[12px]">
+                  <ExternalLink className="h-3.5 w-3.5" /> Buka overlay
+                </a>
+                <button onClick={testAlert} className="btn-accent min-w-0 flex-1 !text-[12px] shadow-sm">
+                  <Play className="h-3.5 w-3.5" /> Uji alert
+                </button>
               </div>
-
-              <div className="w-full max-w-full scale-95 md:max-w-[520px] md:scale-[0.92]">
-                <AlertCard donation={sample} theme={theme} progress={0.45} />
+              <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50/70 px-3 py-2.5">
+                <p className="text-[11.5px] leading-relaxed text-amber-800">
+                  <b>Tips OBS:</b> tambahkan <b>Browser Source</b>, tempel URL di atas, atur{' '}
+                  <b>Width 1920</b> × <b>Height 1080</b>, centang <i>Shutdown source when not visible</i> agar
+                  hemat resource.
+                </p>
               </div>
-
-              <p className="absolute bottom-4 text-[11px] font-semibold text-white/60">
-                Latar di sini hanya pratinjau — di OBS latarnya transparan
-              </p>
             </div>
-          </div>
-        </div>
 
-        {/* Settings */}
-        <div className="space-y-4 lg:col-span-2">
-          <div className="card p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <Sparkles className="h-4 w-4 text-slate-700" /> URL Browser Source
-            </h2>
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-              <code className="min-w-0 flex-1 truncate text-[11.5px] text-slate-600" title={overlayUrl}>
-                {overlayUrl}
-              </code>
-              <button
-                onClick={copy}
-                className="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900"
-                aria-label="Salin URL overlay"
-              >
-                {copied ? (
-                  <Check className="h-4 w-4 text-emerald-600" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-            <div className="mt-3 flex gap-2">
-              <a
-                href={overlayUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-ghost min-w-0 flex-1 !text-[12px]"
-              >
-                <ExternalLink className="h-3.5 w-3.5" /> Buka overlay
-              </a>
-              <button onClick={testAlert} className="btn-accent min-w-0 flex-1 !text-[12px]">
-                <Play className="h-3.5 w-3.5" /> Uji alert
-              </button>
-            </div>
-            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] leading-relaxed text-amber-800">
-              <b>Tips OBS:</b> tambahkan <b>Browser Source</b>, tempel URL di atas, atur{' '}
-              <b>Width 1920</b> × <b>Height 1080</b>, centang <i>Shutdown source when not visible</i> agar
-              hemat resource.
-            </p>
-          </div>
+            <div className="card-gradient p-5">
+              <h2 className="flex items-center gap-2 text-[16px] font-bold text-slate-900">
+                <Sliders className="h-5 w-5 text-jago-600" /> Tampilan & perilaku alert
+              </h2>
 
-          <div className="card p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-              <Sliders className="h-4 w-4 text-slate-900" /> Tampilan & perilaku alert
-            </h2>
+              <div className="mt-4 space-y-4">
+                <div>
+                  <label className="label">Tema warna</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {OVERLAY_THEMES.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => updateSettings({ overlayTheme: t.id })}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold transition
+                          ${
+                            settings.overlayTheme === t.id
+                              ? 'border-jago-500 bg-slate-50 text-jago-700 ring-2 ring-jago-100'
+                              : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                      >
+                        <span
+                          className="h-4 w-4 rounded-full ring-2 ring-white shadow-sm"
+                          style={{ background: t.accent }}
+                          aria-hidden="true"
+                        />
+                        {t.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div className="mt-4 space-y-4">
-              <div>
-                <label className="label">Tema warna</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {OVERLAY_THEMES.map((t) => (
-                    <button
-                      key={t.id}
-                      onClick={() => updateSettings({ overlayTheme: t.id })}
-                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold transition
-                        ${
-                          settings.overlayTheme === t.id
-                            ? 'border-jago-500 bg-slate-50 text-jago-700 ring-2 ring-jago-100'
-                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                    >
-                      <span
-                        className="h-4 w-4 rounded-full"
-                        style={{ background: t.accent }}
-                        aria-hidden="true"
-                      />
-                      {t.name}
-                    </button>
+                <div>
+                  <label className="label">
+                    Durasi tampil · <b className="text-slate-900">{settings.alertDuration} detik</b>
+                  </label>
+                  <input
+                    type="range"
+                    min="3"
+                    max="30"
+                    value={settings.alertDuration}
+                    onChange={(e) => updateSettings({ alertDuration: Number(e.target.value) })}
+                    className="w-full accent-jago-600"
+                  />
+                </div>
+
+                {/* Perilaku alert — dulu tercecer di halaman Pengaturan. */}
+                <div className="divide-y divide-slate-100 border-t border-slate-100 pt-1">
+                  {[
+                    { key: 'soundEnabled', label: 'Suara alert', desc: 'Bunyikan efek suara setiap alert muncul.' },
+                    { key: 'ttsEnabled', label: 'Bacakan pesan (Text-to-Speech)', desc: 'Pesan pendukung dibacakan otomatis oleh suara sintetis.' },
+                    { key: 'gifEnabled', label: 'Animasi GIF', desc: 'Tampilkan animasi pada alert.' },
+                  ].map(({ key, label, desc }) => (
+                    <label key={key} className="flex cursor-pointer items-start gap-3 py-3">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={Boolean(settings[key])}
+                        onClick={() => updateSettings({ [key]: !settings[key] })}
+                        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition
+                          ${settings[key] ? 'bg-jago-600' : 'bg-slate-300'}`}
+                      >
+                        <span
+                          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all
+                            ${settings[key] ? 'left-[18px]' : 'left-0.5'}`}
+                        />
+                      </button>
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-bold text-slate-800">{label}</span>
+                        <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">{desc}</span>
+                      </span>
+                    </label>
                   ))}
                 </div>
-              </div>
 
-              <div>
-                <label className="label">
-                  Durasi tampil · <b className="text-slate-900">{settings.alertDuration} detik</b>
-                </label>
-                <input
-                  type="range"
-                  min="3"
-                  max="30"
-                  value={settings.alertDuration}
-                  onChange={(e) => updateSettings({ alertDuration: Number(e.target.value) })}
-                  className="w-full accent-jago-600"
-                />
+                {settings.ttsEnabled && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                    <label className="label">TTS hanya untuk dukungan minimal</label>
+                    <input
+                      type="number"
+                      className="input !bg-white"
+                      value={settings.ttsMinAmount}
+                      onChange={(e) => updateSettings({ ttsMinAmount: Number(e.target.value) })}
+                    />
+                    <p className="mt-1.5 text-[11px] text-slate-400">
+                      Isi 0 agar semua dukungan dibacakan. Saat ini{' '}
+                      {settings.ttsMinAmount > 0 ? `mulai ${rupiah(settings.ttsMinAmount)}` : 'semua dukungan'}.
+                    </p>
+                  </div>
+                )}
               </div>
-
-              {/* Perilaku alert — dulu tercecer di halaman Pengaturan. */}
-              <div className="divide-y divide-slate-100 border-t border-slate-100 pt-1">
-                {[
-                  {
-                    key: 'soundEnabled',
-                    label: 'Suara alert',
-                    desc: 'Bunyikan efek suara setiap alert muncul.',
-                  },
-                  {
-                    key: 'ttsEnabled',
-                    label: 'Bacakan pesan (Text-to-Speech)',
-                    desc: 'Pesan pendukung dibacakan otomatis oleh suara sintetis.',
-                  },
-                  {
-                    key: 'gifEnabled',
-                    label: 'Animasi GIF',
-                    desc: 'Tampilkan animasi pada alert.',
-                  },
-                ].map(({ key, label, desc }) => (
-                  <label key={key} className="flex cursor-pointer items-start gap-3 py-3">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={Boolean(settings[key])}
-                      onClick={() => updateSettings({ [key]: !settings[key] })}
-                      className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition
-                        ${settings[key] ? 'bg-slate-900' : 'bg-slate-300'}`}
-                    >
-                      <span
-                        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all
-                          ${settings[key] ? 'left-[18px]' : 'left-0.5'}`}
-                      />
-                    </button>
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-bold text-slate-800">{label}</span>
-                      <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">
-                        {desc}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-
-              {settings.ttsEnabled && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
-                  <label className="label">TTS hanya untuk dukungan minimal</label>
-                  <input
-                    type="number"
-                    className="input !bg-white"
-                    value={settings.ttsMinAmount}
-                    onChange={(e) => updateSettings({ ttsMinAmount: Number(e.target.value) })}
-                  />
-                  <p className="mt-1.5 text-[11px] text-slate-400">
-                    Isi 0 agar semua dukungan dibacakan. Saat ini{' '}
-                    {settings.ttsMinAmount > 0
-                      ? `mulai ${rupiah(settings.ttsMinAmount)}`
-                      : 'semua dukungan'}
-                    .
-                  </p>
-                </div>
-              )}
             </div>
           </div>
         </div>
-      </div>
       )}
     </div>
   )

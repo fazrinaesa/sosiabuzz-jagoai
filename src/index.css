@@ -29,14 +29,27 @@
   /* Live indicator */
   --color-live: #ef4444;
 
-  --shadow-soft: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px -6px rgb(16 24 40 / 0.06);
-  --shadow-lift: 0 4px 6px -1px rgb(16 24 40 / 0.04), 0 20px 48px -12px rgb(16 24 40 / 0.12);
+  --shadow-soft: 0 2px 4px rgb(16 24 40 / 0.04), 0 12px 32px -8px rgb(16 24 40 / 0.14);
+  --shadow-lift: 0 12px 24px -6px rgb(16 24 40 / 0.12), 0 32px 64px -16px rgb(16 24 40 / 0.24);
+  --shadow-glow: 0 0 48px -8px rgb(59 111 181 / 0.4);
 
-  --radius-card: 1rem; /* 16px */
+  --radius-card: 1.25rem; /* 20px */
 
   --animate-marquee: marquee 28s linear infinite;
   --animate-float-in: float-in 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   --animate-pulse-ring: pulse-ring 2s ease-out infinite;
+  --animate-shimmer: shimmer 2s linear infinite;
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes marquee {
@@ -82,22 +95,28 @@
 }
 
 @utility card {
-  @apply rounded-[var(--radius-card)] border border-slate-200/70 bg-white shadow-soft;
+  @apply bg-white rounded-[var(--radius-card)] border border-slate-200/60 shadow-soft
+         transition-all duration-200 hover:shadow-lift hover:border-slate-300/80;
+}
+
+@utility card-gradient {
+  @apply bg-white rounded-[var(--radius-card)] border border-slate-200/60 shadow-soft
+         transition-all duration-200 hover:shadow-lift hover:border-slate-300/80;
 }
 
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5
          text-sm font-semibold transition-all duration-150 select-none
          disabled:cursor-not-allowed disabled:opacity-50
-         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2;
+         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jago-400 focus-visible:ring-offset-2;
 }
 
 @utility btn-primary {
-  @apply btn bg-slate-900 text-white hover:bg-slate-800 active:scale-[0.985] shadow-sm;
+  @apply btn bg-jago-600 text-white hover:bg-jago-700 active:scale-[0.985] shadow-sm hover:shadow-glow;
 }
 
 @utility btn-accent {
-  @apply btn bg-jago-600 text-white hover:bg-jago-700 active:scale-[0.985] shadow-sm;
+  @apply btn bg-sawer-400 text-jago-950 hover:bg-sawer-300 active:scale-[0.985] shadow-sm;
 }
 
 @utility btn-ghost {
@@ -105,7 +124,7 @@
 }
 
 @utility btn-soft {
-  @apply btn bg-slate-100 text-slate-800 hover:bg-slate-200;
+  @apply btn bg-jago-50 text-jago-700 hover:bg-jago-100;
 }
 
 @utility btn-danger {
@@ -115,7 +134,7 @@
 @utility input {
   @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm
          text-slate-900 placeholder:text-slate-400 transition
-         focus:border-slate-400 focus:outline-none focus:ring-4 focus:ring-slate-100;
+         focus:border-jago-400 focus:outline-none focus:ring-4 focus:ring-jago-100;
 }
 
 @utility label {
@@ -128,7 +147,18 @@
 }
 
 @utility surface {
-  @apply bg-white rounded-[var(--radius-card)] border border-slate-200/70 shadow-soft;
+  @apply bg-white rounded-[var(--radius-card)] border border-slate-200/60 shadow-soft;
+}
+
+@utility shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.4) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
 }
 
 /* Overlay pages must be fully transparent for OBS Browser Source */

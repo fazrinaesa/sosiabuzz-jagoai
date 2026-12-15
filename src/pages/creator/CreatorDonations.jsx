@@ -37,14 +37,14 @@ function DonationActions({ d, onVerify, onReject, onReplay, onToggle, onReply })
           <button
             onClick={() => onVerify(d.id)}
             title="Verifikasi & tampilkan alert"
-            className="rounded-lg bg-emerald-50 p-2 text-emerald-600 transition hover:bg-emerald-100"
+            className="rounded-lg bg-emerald-50 p-2 text-emerald-600 transition hover:bg-emerald-100 hover:shadow-sm"
           >
             <Check className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={() => onReject(d.id)}
             title="Tolak"
-            className="rounded-lg bg-rose-50 p-2 text-rose-600 transition hover:bg-rose-100"
+            className="rounded-lg bg-rose-50 p-2 text-rose-600 transition hover:bg-rose-100 hover:shadow-sm"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -181,7 +181,7 @@ export default function CreatorDonations() {
       </div>
 
       {/* Table desktop */}
-      <div className="card hidden overflow-hidden md:block">
+      <div className="card-gradient hidden overflow-hidden md:block">
         <div className="overflow-x-auto scroll-slim">
           <table className="w-full min-w-[820px] table-fixed text-left">
             <colgroup>
@@ -194,7 +194,7 @@ export default function CreatorDonations() {
               <col className="w-[104px]" />
             </colgroup>
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/80">
                 {['Pendukung', 'Pesan', 'Nominal', 'Metode', 'Status', 'Waktu', 'Aksi'].map((h) => (
                   <th
                     key={h}
@@ -260,7 +260,7 @@ export default function CreatorDonations() {
       {/* Card list mobile */}
       <div className="space-y-3 md:hidden">
         {filtered.map((d) => (
-          <div key={d.id} className="card p-4">
+          <div key={d.id} className="card-gradient p-4">
             <div className="flex items-start gap-3">
               <Avatar name={d.name} size="md" />
               <div className="min-w-0 flex-1">
@@ -297,11 +297,11 @@ export default function CreatorDonations() {
       </div>
 
       {filtered.length === 0 && (
-        <div className="card px-5 py-16 text-center">
-          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-slate-100">
-            <Wallet className="h-5 w-5 text-slate-400" />
+        <div className="card-gradient px-5 py-16 text-center">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-slate-100 to-white shadow-sm">
+            <Wallet className="h-6 w-6 text-slate-400" />
           </div>
-          <p className="mt-3 text-[13px] font-bold text-slate-700">Belum ada donasi</p>
+          <p className="mt-4 text-[14px] font-bold text-slate-900">Belum ada donasi</p>
           <p className="mt-1 text-[12px] text-slate-500">Coba ubah filter atau kata kunci pencarian.</p>
         </div>
       )}
@@ -352,7 +352,7 @@ export default function CreatorDonations() {
                   setReplyText('')
                 }}
                 disabled={!replyText.trim()}
-                className="btn-primary flex-1 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-primary shadow-md shadow-jago-500/25 flex-1 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" /> Kirim balasan
               </button>
