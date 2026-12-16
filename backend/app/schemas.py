@@ -81,6 +81,17 @@ class SettingsOut(BaseModel):
     tts_min_amount: int = 0
     gif_enabled: bool = True
     email_notifications: bool = True
+    # --- tampilan halaman publik ---
+    page_cover_url: str | None = None
+    page_cover_preset: str = "jago"
+    page_theme_color: str = "jago"
+    page_tagline: str | None = None
+    page_support_button_text: str = "Dukung sekarang"
+    page_tip_button_text: str = "Traktir kopi"
+    page_message: str | None = None
+    page_show_goal: bool = True
+    page_show_quick_amounts: bool = True
+    page_show_trust_badges: bool = True
 
 
 class SettingsUpdate(BaseModel):
@@ -100,6 +111,17 @@ class SettingsUpdate(BaseModel):
     tts_min_amount: int | None = Field(default=None, ge=0)
     gif_enabled: bool | None = None
     email_notifications: bool | None = None
+    # --- tampilan halaman publik ---
+    page_cover_url: str | None = None
+    page_cover_preset: str | None = None
+    page_theme_color: str | None = None
+    page_tagline: str | None = None
+    page_support_button_text: str | None = Field(default=None, max_length=50)
+    page_tip_button_text: str | None = Field(default=None, max_length=50)
+    page_message: str | None = None
+    page_show_goal: bool | None = None
+    page_show_quick_amounts: bool | None = None
+    page_show_trust_badges: bool | None = None
 
 
 class CreatorMe(BaseModel):
@@ -198,6 +220,17 @@ class PublicCreator(BaseModel):
     goal: GoalOut | None = None
     top_supporters: list[SupporterBrief] = []
     recent_messages: list[MessageBrief] = []
+    # --- tampilan halaman publik ---
+    cover_url: str | None = None
+    cover_preset: str = "jago"
+    theme_color: str = "jago"
+    tagline: str | None = None
+    support_button_text: str = "Dukung sekarang"
+    tip_button_text: str = "Traktir kopi"
+    page_message: str | None = None
+    show_goal: bool = True
+    show_quick_amounts: bool = True
+    show_trust_badges: bool = True
 
 
 # ---------------------------------------------------------------- balance

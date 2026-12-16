@@ -62,6 +62,17 @@ export const mapSettings = (s) => ({
   ttsMinAmount: s.tts_min_amount,
   gifEnabled: s.gif_enabled,
   emailNotifications: s.email_notifications,
+  // --- tampilan halaman publik ---
+  pageCoverUrl: s.page_cover_url ?? '',
+  pageCoverPreset: s.page_cover_preset ?? 'jago',
+  pageThemeColor: s.page_theme_color ?? 'jago',
+  pageTagline: s.page_tagline ?? '',
+  pageSupportButtonText: s.page_support_button_text ?? 'Dukung sekarang',
+  pageTipButtonText: s.page_tip_button_text ?? 'Traktir kopi',
+  pageMessage: s.page_message ?? '',
+  pageShowGoal: s.page_show_goal ?? true,
+  pageShowQuickAmounts: s.page_show_quick_amounts ?? true,
+  pageShowTrustBadges: s.page_show_trust_badges ?? true,
 })
 
 /** State UI → payload backend. Hanya field yang dikirim. */
@@ -83,6 +94,17 @@ export const toSettingsPayload = (patch) => {
     ttsMinAmount: 'tts_min_amount',
     gifEnabled: 'gif_enabled',
     emailNotifications: 'email_notifications',
+    // --- tampilan halaman publik ---
+    pageCoverUrl: 'page_cover_url',
+    pageCoverPreset: 'page_cover_preset',
+    pageThemeColor: 'page_theme_color',
+    pageTagline: 'page_tagline',
+    pageSupportButtonText: 'page_support_button_text',
+    pageTipButtonText: 'page_tip_button_text',
+    pageMessage: 'page_message',
+    pageShowGoal: 'page_show_goal',
+    pageShowQuickAmounts: 'page_show_quick_amounts',
+    pageShowTrustBadges: 'page_show_trust_badges',
   }
   return Object.fromEntries(
     Object.entries(patch)

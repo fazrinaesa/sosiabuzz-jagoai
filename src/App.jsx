@@ -14,6 +14,7 @@ import CreatorAnalytics from './pages/creator/CreatorAnalytics'
 import CreatorSettings from './pages/creator/CreatorSettings'
 import CreatorBalance from './pages/creator/CreatorBalance'
 import CreatorGoal from './pages/creator/CreatorGoal'
+import CreatorAppearance from './pages/creator/CreatorAppearance'
 import TribePage from './pages/viewer/TribePage'
 import SupportPage from './pages/viewer/SupportPage'
 import OverlayPage from './pages/OverlayPage'
@@ -68,6 +69,7 @@ export default function App() {
           <Route path="saldo" element={<CreatorBalance />} />
           <Route path="target" element={<CreatorGoal />} />
           <Route path="overlay" element={<CreatorOverlay />} />
+          <Route path="tampilan" element={<CreatorAppearance />} />
           <Route path="analitik" element={<CreatorAnalytics />} />
           <Route path="pengaturan" element={<CreatorSettings />} />
         </Route>

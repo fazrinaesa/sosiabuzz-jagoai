@@ -17,6 +17,7 @@ import {
   Heart,
   ChevronDown,
   LayoutGrid,
+  Palette,
 } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import { useStore } from '../store/StoreContext'
@@ -37,6 +38,7 @@ const GROUPS = [
     items: [
       { to: '/kreator/saldo', label: 'Saldo', icon: Banknote },
       { to: '/kreator/target', label: 'Target', icon: Target },
+      { to: '/kreator/tampilan', label: 'Tampilan', icon: Palette },
       { to: '/kreator/overlay', label: 'Overlay Live', icon: MonitorPlay },
       { to: '/kreator/pengaturan', label: 'Pengaturan', icon: Settings },
     ],
@@ -53,7 +55,7 @@ function NavItem({ item, pendingCount, onNavigate }) {
       end={item.end}
       onClick={onNavigate}
       className={({ isActive }) =>
-        `group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-semibold transition-all duration-150
+        `group relative flex items-center gap-3 rounded-xl px-3 py-[7px] text-[13px] font-semibold transition-all duration-150
          ${
            isActive
              ? 'bg-jago-600 text-white shadow-[0_6px_16px_-6px_rgb(47_91_183/0.7)]'
@@ -155,10 +157,10 @@ export default function CreatorLayout() {
             )}
           </div>
 
-          <nav className="scroll-slim flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+          <nav className="scroll-slim flex-1 space-y-3 overflow-y-auto px-3 pb-2">
             {GROUPS.map((group) => (
               <div key={group.title}>
-                <p className="eyebrow px-3 pb-1.5">{group.title}</p>
+                <p className="eyebrow px-3 pb-1">{group.title}</p>
                 <div className="space-y-0.5">
                   {group.items.map((item) => (
                     <NavItem

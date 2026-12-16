@@ -61,6 +61,17 @@ const initialState = {
     requireName: true,
     serviceFeeBorneBy: 'creator', // creator | supporter
     emailNotifications: true,
+    // --- tampilan halaman publik (dilihat pemberi donasi) ---
+    pageCoverUrl: '',
+    pageCoverPreset: 'jago',
+    pageThemeColor: 'jago',
+    pageTagline: '',
+    pageSupportButtonText: 'Dukung sekarang',
+    pageTipButtonText: 'Traktir kopi',
+    pageMessage: '',
+    pageShowGoal: true,
+    pageShowQuickAmounts: true,
+    pageShowTrustBadges: true,
   },
   blockedSupporters: [],
 }

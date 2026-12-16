@@ -20,6 +20,7 @@ import { useStore } from '../../store/StoreContext'
 import { QUICK_AMOUNTS } from '../../lib/mockData'
 import { rupiah, numberID, timeAgo } from '../../lib/format'
 import Avatar from '../../components/Avatar'
+import { PAGE_THEMES, COVER_PRESETS } from '../../lib/pageTheme'
 
 export default function TribePage() {
   const { handle } = useParams()
@@ -28,7 +29,17 @@ export default function TribePage() {
   const navigate = useNavigate()
 
   const verified = useMemo(() => donations.filter((d) => d.status === 'verified'), [donations])
-  const goalPct = Math.min((creator.goal.current / creator.goal.target) * 100, 100)
+  const totalVerified = useMemo(() => verified.reduce((s, d) => s + d.amount, 0), [verified])
+
+  const goalPct = creator.goal.target
+    ? Math.min((totalVerified / creator.goal.target) * 100, 100)
+    : 0
+
+  const theme = PAGE_THEMES[settings.pageThemeColor] ?? PAGE_THEMES.jago
+  const cover = COVER_PRESETS[settings.pageCoverPreset] ?? COVER_PRESETS.jago
+  const showGoal = settings.pageShowGoal !== false && creator.goal.title
+  const showQuick = settings.pageShowQuickAmounts !== false
+  const showTrust = settings.pageShowTrustBadges !== false
 
   const share = async () => {
     try {
@@ -71,8 +82,17 @@ export default function TribePage() {
       </header>
 
       {/* Cover */}
-      <div className="relative h-36 overflow-hidden bg-gradient-to-br from-jago-700 via-jago-600 to-jago-400 sm:h-48">
-        <div className="absolute inset-0 opacity-25 [background-image:radial-gradient(circle_at_20%_30%,#fff_1px,transparent_1px)] [background-size:22px_22px]" />
+      <div
+        className={`relative h-36 overflow-hidden bg-gradient-to-br ${cover} sm:h-48`}
+        style={
+          settings.pageCoverUrl
+            ? { backgroundImage: `url(${settings.pageCoverUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+            : undefined
+        }
+      >
+        {!settings.pageCoverUrl && (
+          <div className="absolute inset-0 opacity-25 [background-image:radial-gradient(circle_at_20%_30%,#fff_1px,transparent_1px)] [background-size:22px_22px]" />
+        )}
         {creator.isLive && (
           <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-wider text-white shadow-lg">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> Live sekarang
@@ -92,6 +112,11 @@ export default function TribePage() {
             {creator.verified && <BadgeCheck className="h-5 w-5 text-jago-500" />}
           </h1>
           <p className="text-[13px] font-semibold text-slate-400">@{handle || creator.handle}</p>
+          {settings.pageTagline ? (
+            <p className="mt-1.5 max-w-md text-[13px] font-semibold text-slate-500">
+              {settings.pageTagline}
+            </p>
+          ) : null}
           <p className="mt-2 max-w-md text-[13.5px] leading-relaxed text-slate-600">
             {creator.bio}
           </p>
@@ -123,41 +148,52 @@ export default function TribePage() {
               onClick={() => navigate(`/${handle || creator.handle}/support`)}
               className="btn-accent w-full !rounded-full !py-3.5 !text-[15px] shadow-md"
             >
-              <Heart className="h-[18px] w-[18px]" /> Dukung sekarang
+              <Heart className="h-[18px] w-[18px]" /> {settings.pageSupportButtonText || 'Dukung sekarang'}
             </button>
             <button
               onClick={() => navigate(`/${handle || creator.handle}/support?preset=coffee`)}
               className="btn-primary w-full !rounded-full !py-3.5 !text-[15px]"
             >
-              <Coffee className="h-[18px] w-[18px]" /> Traktir kopi
+              <Coffee className="h-[18px] w-[18px]" /> {settings.pageTipButtonText || 'Traktir kopi'}
             </button>
           </div>
+
+          {settings.pageMessage ? (
+            <div className="mt-4 w-full max-w-md rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <p className="text-center text-[12.5px] italic leading-relaxed text-slate-600">
+                “{settings.pageMessage}”
+              </p>
+            </div>
+          ) : null}
         </div>
 
         {/* Goal */}
+        {showGoal && (
         <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
           <div className="flex items-center justify-between">
             <p className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-wider text-slate-500">
               <Sparkles className="h-3.5 w-3.5 text-sawer-500" /> Target dukungan
             </p>
-            <p className="text-[12px] font-bold text-jago-700">{Math.round(goalPct)}%</p>
+            <p className={`text-[12px] font-bold ${theme.accentText}`}>{Math.round(goalPct)}%</p>
           </div>
           <p className="mt-1.5 text-[14px] font-extrabold text-slate-900">{creator.goal.title}</p>
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-sawer-400 to-sawer-500"
+              className={`h-full rounded-full ${theme.accent}`}
               style={{ width: `${goalPct}%` }}
             />
           </div>
           <div className="mt-2 flex justify-between text-[11.5px] font-semibold">
-            <span className="text-slate-700">{rupiah(creator.goal.current)}</span>
+            <span className="text-slate-700">{rupiah(totalVerified)}</span>
             <span className="text-slate-400">
               {creator.goal.target > 0 ? `dari ${rupiah(creator.goal.target)}` : 'terkumpul'}
             </span>
           </div>
         </div>
+        )}
 
         {/* Trust badges */}
+        {showTrust && (
         <div className="mt-6 grid grid-cols-3 gap-2.5">
           {[
             { icon: ShieldCheck, label: 'Pembayaran aman', sub: 'QRIS resmi' },
@@ -171,6 +207,7 @@ export default function TribePage() {
             </div>
           ))}
         </div>
+        )}
 
         {/* Supporters */}
         <section className="mt-8">
@@ -224,7 +261,8 @@ export default function TribePage() {
         </section>
 
         {/* Quick amounts */}
-        <section className="mt-8 rounded-2xl border border-jago-200 bg-jago-50/50 p-5">
+        {showQuick && (
+        <section className={`mt-8 rounded-2xl border p-5 ${theme.ring} ${theme.soft}`}>
           <h2 className="text-[14px] font-extrabold text-slate-900">Dukung dengan cepat</h2>
           <p className="mt-0.5 text-[12px] text-slate-500">
             Pilih nominal, isi pesan, lalu bayar lewat QRIS.
@@ -234,7 +272,7 @@ export default function TribePage() {
               <button
                 key={amt}
                 onClick={() => navigate(`/${handle || creator.handle}/support?amount=${amt}`)}
-                className="rounded-xl border border-jago-200 bg-white px-2 py-2.5 text-[12.5px] font-extrabold text-jago-700 transition hover:border-jago-400 hover:bg-jago-50"
+                className={`rounded-xl border bg-white px-2 py-2.5 text-[12.5px] font-extrabold transition ${theme.ring} ${theme.accentText}`}
               >
                 {rupiah(amt, { compact: true })}
               </button>
@@ -244,6 +282,7 @@ export default function TribePage() {
             Minimum {rupiah(settings.minAmount)}
           </p>
         </section>
+        )}
 
         {/* Footer */}
         <footer className="mt-10 border-t border-slate-100 py-8 text-center">

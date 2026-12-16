@@ -428,3 +428,76 @@ def test_email_notifications_setting_roundtrip(client, creator):
 
     me = client.get(f"{API}/creators/me", headers=_auth(token)).json()["data"]
     assert me["settings"]["email_notifications"] is False
+
+
+def test_page_appearance_settings_roundtrip(client, creator):
+    """Pengaturan tampilan halaman publik (PRD F-17 ala Page Settings)."""
+    token, _ = creator
+    me = client.get(f"{API}/creators/me", headers=_auth(token)).json()["data"]
+    assert me["settings"]["page_cover_preset"] == "jago"
+    assert me["settings"]["page_theme_color"] == "jago"
+
+    r = client.patch(
+        f"{API}/creators/me/settings",
+        json={
+            "page_cover_preset": "sunset",
+            "page_theme_color": "sawer",
+            "page_tagline": "Tagline uji",
+            "page_support_button_text": "Dukung aku",
+            "page_tip_button_text": "Traktir es teh",
+            "page_message": "Pesan uji",
+            "page_show_goal": False,
+        },
+        headers=_auth(token),
+    )
+    data = r.json()["data"]
+    assert data["page_cover_preset"] == "sunset"
+    assert data["page_theme_color"] == "sawer"
+    assert data["page_tagline"] == "Tagline uji"
+    assert data["page_support_button_text"] == "Dukung aku"
+    assert data["page_tip_button_text"] == "Traktir es teh"
+    assert data["page_message"] == "Pesan uji"
+    assert data["page_show_goal"] is False
+
+    me = client.get(f"{API}/creators/me", headers=_auth(token)).json()["data"]
+    assert me["settings"]["page_cover_preset"] == "sunset"
+
+
+def test_public_page_exposes_appearance(client, creator):
+    """Halaman publik mengirim field tampilan agar TribePage bisa menghormatinya."""
+    token, handle = creator
+    client.patch(
+        f"{API}/creators/me/settings",
+        json={
+            "page_cover_preset": "mint",
+            "page_theme_color": "emerald",
+            "page_tagline": "Halo dari publik",
+            "page_support_button_text": "Sawer aku",
+            "page_message": "Terima kasih!",
+            "page_show_goal": True,
+            "page_show_quick_amounts": False,
+        },
+        headers=_auth(token),
+    )
+
+    pub = client.get(f"{API}/public/{handle}").json()["data"]
+    assert pub["cover_preset"] == "mint"
+    assert pub["theme_color"] == "emerald"
+    assert pub["tagline"] == "Halo dari publik"
+    assert pub["support_button_text"] == "Sawer aku"
+    assert pub["page_message"] == "Terima kasih!"
+    assert pub["show_goal"] is True
+    assert pub["show_quick_amounts"] is False
+
+
+def test_public_page_hides_goal_when_toggle_off(client, creator):
+    """page_show_goal=False → goal tidak dikirim ke halaman publik."""
+    token, handle = creator
+    client.patch(
+        f"{API}/creators/me/settings",
+        json={"page_show_goal": False},
+        headers=_auth(token),
+    )
+    pub = client.get(f"{API}/public/{handle}").json()["data"]
+    assert pub["goal"] is None
+    assert pub["show_goal"] is False

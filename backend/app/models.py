@@ -81,6 +81,23 @@ class CreatorSettings(Base, TimestampMixin):
     overlay_theme: Mapped[str] = mapped_column(String(30), default="neon")
     profanity_filter: Mapped[bool] = mapped_column(Boolean, default=True)
     banned_words: Mapped[str | None] = mapped_column(Text, nullable=True)  # dipisah koma
+
+    # --- Tampilan halaman publik (dilihat pemberi donasi) ---
+    # Dikelola di /kreator/tampilan, ala Page Settings SociaBuzz.
+    # Catatan: visibilitas total/pendukung/pesan sudah memakai field
+    # show_total_collected / show_supporter_count / show_top_supporters /
+    # show_messages di atas — jangan diduplikasi di sini.
+    page_cover_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    page_cover_preset: Mapped[str] = mapped_column(String(30), default="jago")
+    page_theme_color: Mapped[str] = mapped_column(String(20), default="jago")
+    page_tagline: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    page_support_button_text: Mapped[str] = mapped_column(String(50), default="Dukung sekarang")
+    page_tip_button_text: Mapped[str] = mapped_column(String(50), default="Traktir kopi")
+    page_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    page_show_goal: Mapped[bool] = mapped_column(Boolean, default=True)
+    page_show_quick_amounts: Mapped[bool] = mapped_column(Boolean, default=True)
+    page_show_trust_badges: Mapped[bool] = mapped_column(Boolean, default=True)
+
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

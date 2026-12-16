@@ -37,6 +37,16 @@ def _settings_out(s: CreatorSettings) -> SettingsOut:
         tts_min_amount=s.tts_min_amount,
         gif_enabled=s.gif_enabled,
         email_notifications=s.email_notifications,
+        page_cover_url=s.page_cover_url,
+        page_cover_preset=s.page_cover_preset or "jago",
+        page_theme_color=s.page_theme_color or "jago",
+        page_tagline=s.page_tagline,
+        page_support_button_text=s.page_support_button_text or "Dukung sekarang",
+        page_tip_button_text=s.page_tip_button_text or "Traktir kopi",
+        page_message=s.page_message,
+        page_show_goal=bool(s.page_show_goal),
+        page_show_quick_amounts=bool(s.page_show_quick_amounts),
+        page_show_trust_badges=bool(s.page_show_trust_badges),
     )
 
 
@@ -167,8 +177,18 @@ async def public_page(handle: str, session: SessionDep):
             min_donation_amount=s.min_donation_amount,
             total_collected=total if s.show_total_collected else None,
             supporter_count=len(names) if s.show_supporter_count else None,
-            goal=goal if s.show_total_collected else None,
+            goal=goal if s.show_total_collected and s.page_show_goal else None,
             top_supporters=[SupporterBrief(**r) for r in top] if s.show_top_supporters else [],
             recent_messages=recent if s.show_messages else [],
+            cover_url=s.page_cover_url,
+            cover_preset=s.page_cover_preset or "jago",
+            theme_color=s.page_theme_color or "jago",
+            tagline=s.page_tagline,
+            support_button_text=s.page_support_button_text or "Dukung sekarang",
+            tip_button_text=s.page_tip_button_text or "Traktir kopi",
+            page_message=s.page_message,
+            show_goal=bool(s.page_show_goal),
+            show_quick_amounts=bool(s.page_show_quick_amounts),
+            show_trust_badges=bool(s.page_show_trust_badges),
         ).model_dump()
     }
