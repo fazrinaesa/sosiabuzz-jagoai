@@ -61,6 +61,7 @@ export const mapSettings = (s) => ({
   ttsEnabled: s.tts_enabled,
   ttsMinAmount: s.tts_min_amount,
   gifEnabled: s.gif_enabled,
+  emailNotifications: s.email_notifications,
 })
 
 /** State UI → payload backend. Hanya field yang dikirim. */
@@ -81,6 +82,7 @@ export const toSettingsPayload = (patch) => {
     ttsEnabled: 'tts_enabled',
     ttsMinAmount: 'tts_min_amount',
     gifEnabled: 'gif_enabled',
+    emailNotifications: 'email_notifications',
   }
   return Object.fromEntries(
     Object.entries(patch)

@@ -80,6 +80,7 @@ class SettingsOut(BaseModel):
     tts_enabled: bool = False
     tts_min_amount: int = 0
     gif_enabled: bool = True
+    email_notifications: bool = True
 
 
 class SettingsUpdate(BaseModel):
@@ -98,6 +99,7 @@ class SettingsUpdate(BaseModel):
     tts_enabled: bool | None = None
     tts_min_amount: int | None = Field(default=None, ge=0)
     gif_enabled: bool | None = None
+    email_notifications: bool | None = None
 
 
 class CreatorMe(BaseModel):
@@ -274,6 +276,13 @@ class GoalCreate(BaseModel):
     title: str = Field(min_length=1, max_length=150)
     description: str | None = None
     target_amount: int = Field(default=0, ge=0, le=1_000_000_000)
+
+
+class GoalUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=150)
+    description: str | None = None
+    target_amount: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    is_active: bool | None = None
 
 
 class AnalyticsDaily(BaseModel):

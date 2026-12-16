@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import {
   Download,
   TrendingUp,
@@ -11,6 +11,7 @@ import {
   ArrowDownRight,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
+import { api } from '../../lib/api'
 import { dailyStats, seriesPeak, seriesTotal } from '../../lib/series'
 import { rupiah, numberID, timeAgo } from '../../lib/format'
 import RevenueChart from '../../components/RevenueChart'
@@ -30,17 +31,31 @@ function downloadReport(series) {
 }
 
 export default function CreatorAnalytics() {
-  const { donations } = useStore()
+  const { donations, apiEnabled } = useStore()
+  const [remote, setRemote] = useState(null)
+
+  // Mode API: ambil ringkasan dari backend (sumber data yang sama dengan
+  // halaman publik, jadi angka cocok).
+  useEffect(() => {
+    if (!apiEnabled) return
+    api.analytics().then(({ data }) => setRemote(data)).catch(() => {})
+  }, [apiEnabled])
 
   const byMethod = useMemo(() => {
+    if (remote?.by_payment_method) {
+      return remote.by_payment_method.map((m) => [m.method, m.amount])
+    }
     const map = new Map()
     donations
       .filter((d) => d.status === 'verified')
       .forEach((d) => map.set(d.method, (map.get(d.method) || 0) + d.amount))
     return [...map.entries()].sort((a, b) => b[1] - a[1])
-  }, [donations])
+  }, [donations, remote])
 
   const byHour = useMemo(() => {
+    // Bucket 3-jam dari data lokal (baik demo maupun API — by_hour backend
+    // mengembalikan jumlah transaksi, bukan nilai, jadi kita tetap hitung
+    // dari donasi untuk grafik nilai per jam).
     const buckets = Array.from({ length: 8 }, (_, i) => ({
       label: `${String(i * 3).padStart(2, '0')}`,
       value: 0,
@@ -61,8 +76,13 @@ export default function CreatorAnalytics() {
   // Deret harian dari donasi nyata. Semua KPI diturunkan dari sini, jadi angka
   // chart dan kartu ringkasan tidak mungkin berbeda sumber.
   const { series, count: count14d } = useMemo(() => dailyStats(donations, 14), [donations])
-  const total14d = useMemo(() => seriesTotal(series), [series])
+  const total14d = useMemo(
+    () => (remote?.total_earnings != null ? remote.total_earnings : seriesTotal(series)),
+    [series, remote],
+  )
   const peak14d = useMemo(() => seriesPeak(series), [series])
+  const avg14d = remote?.average_transaction ?? Math.round(total14d / 14)
+  const countApi = remote?.total_transactions ?? count14d
 
   // Bandingkan 7 hari terakhir dengan 7 hari sebelumnya untuk arah tren.
   const thisWeek = series.slice(7).reduce((s, d) => s + d.value, 0)
@@ -89,16 +109,10 @@ export default function CreatorAnalytics() {
           Analitik menjawab "bagaimana trennya". */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          {
-            label: 'Total 14 hari',
-            value: rupiah(total14d),
-            icon: TrendingUp,
-            tone: 'bg-jago-50 text-jago-700',
-            delta,
-          },
-          { label: 'Rata-rata per hari', value: rupiah(Math.round(total14d / 14)), icon: Clock, tone: 'bg-slate-100 text-slate-600' },
+          { label: 'Total 14 hari', value: rupiah(total14d), icon: TrendingUp, tone: 'bg-jago-50 text-jago-700', delta },
+          { label: 'Rata-rata per hari', value: rupiah(avg14d), icon: Clock, tone: 'bg-slate-100 text-slate-600' },
           { label: 'Hari terbaik', value: rupiah(peak14d, { compact: true }), icon: Wallet, tone: 'bg-sawer-50 text-sawer-600' },
-          { label: 'Transaksi 14 hari', value: numberID(count14d), icon: Users, tone: 'bg-emerald-50 text-emerald-600' },
+          { label: 'Transaksi 14 hari', value: numberID(countApi), icon: Users, tone: 'bg-emerald-50 text-emerald-600' },
         ].map(({ label, value, icon: Icon, tone, delta: d }) => (
           <div key={label} className="card p-4">
             <div className="flex items-center justify-between">

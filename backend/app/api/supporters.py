@@ -5,8 +5,8 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 
 from ..deps import CurrentCreator, SessionDep
-from ..errors import NotFoundError
-from ..models import Donation, OverlayToken
+from ..errors import NotFoundError, ValidationError
+from ..models import BlockedSupporter, Donation, OverlayToken
 from ..services.fees import mask_email
 
 router = APIRouter(tags=["supporters"])
@@ -30,6 +30,14 @@ async def list_supporters(
         )
     ).all()
 
+    blocked = set(
+        (
+            await session.scalars(
+                select(BlockedSupporter.name).where(BlockedSupporter.creator_id == creator.id)
+            )
+        ).all()
+    )
+
     agg: dict[str, dict] = {}
     for d in rows:
         name = "Anonim" if d.is_anonymous else d.supporter_name
@@ -43,7 +51,7 @@ async def list_supporters(
                 "first_donation_at": d.created_at,
                 "last_donation_at": d.created_at,
                 "is_anonymous": d.is_anonymous,
-                "is_blocked": False,
+                "is_blocked": name in blocked,
             },
         )
         item["total_amount"] += d.amount
@@ -62,6 +70,42 @@ async def list_supporters(
         data.sort(key=lambda r: r["total_amount"], reverse=True)
 
     return {"data": data, "meta": {"page": 1, "per_page": len(data), "total": len(data)}}
+
+
+@router.post("/supporters/block", response_model=dict)
+async def block_supporter(payload: dict, creator: CurrentCreator, session: SessionDep):
+    name = (payload.get("name") or "").strip()
+    if not name:
+        raise ValidationError("Nama pendukung wajib diisi", code="VALIDATION_ERROR")
+    if name == "Anonim":
+        raise ValidationError(
+            "Pendukung anonim tidak bisa diblokir per nama", code="ANONYMOUS_CANNOT_BLOCK"
+        )
+
+    existing = await session.scalar(
+        select(BlockedSupporter).where(
+            BlockedSupporter.creator_id == creator.id, BlockedSupporter.name == name
+        )
+    )
+    if existing is None:
+        session.add(BlockedSupporter(creator_id=creator.id, name=name))
+        await session.commit()
+    return {"data": {"name": name, "is_blocked": True}}
+
+
+@router.delete("/supporters/block", response_model=dict)
+async def unblock_supporter(
+    creator: CurrentCreator, session: SessionDep, name: str = Query(...)
+):
+    row = await session.scalar(
+        select(BlockedSupporter).where(
+            BlockedSupporter.creator_id == creator.id, BlockedSupporter.name == name
+        )
+    )
+    if row is not None:
+        await session.delete(row)
+        await session.commit()
+    return {"data": {"name": name, "is_blocked": False}}
 
 
 @router.get("/overlay-tokens", response_model=dict)

@@ -355,3 +355,76 @@ def test_overlay_tokens_created(client, creator):
     kinds = {r["kind"] for r in rows}
     assert {"alert", "goal", "top10", "recent", "qr"} == kinds
     assert all(len(r["token"]) > 20 for r in rows)
+
+
+def test_block_supporter_roundtrip(client, creator):
+    """Blokir lalu buka blokir — status ikut di daftar pendukung."""
+    token, _ = creator
+    rows = client.get(f"{API}/supporters", headers=_auth(token)).json()["data"]
+    target = next(r for r in rows if not r["is_anonymous"])
+    assert target["is_blocked"] is False
+
+    r = client.post(f"{API}/supporters/block", json={"name": target["name"]}, headers=_auth(token))
+    assert r.status_code == 200
+    assert r.json()["data"]["is_blocked"] is True
+
+    rows = client.get(f"{API}/supporters", headers=_auth(token)).json()["data"]
+    assert next(r for r in rows if r["name"] == target["name"])["is_blocked"] is True
+
+    r = client.delete(
+        f"{API}/supporters/block", params={"name": target["name"]}, headers=_auth(token)
+    )
+    assert r.json()["data"]["is_blocked"] is False
+
+    rows = client.get(f"{API}/supporters", headers=_auth(token)).json()["data"]
+    assert next(r for r in rows if r["name"] == target["name"])["is_blocked"] is False
+
+
+def test_anonymous_supporter_cannot_be_blocked(client, creator):
+    token, _ = creator
+    r = client.post(f"{API}/supporters/block", json={"name": "Anonim"}, headers=_auth(token))
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "ANONYMOUS_CANNOT_BLOCK"
+
+
+def test_goal_upsert_and_read(client, creator):
+    """PATCH /goals membuat target aktif; GET /goals mengembalikannya."""
+    token, _ = creator
+    assert client.get(f"{API}/goals", headers=_auth(token)).json()["data"] == []
+
+    r = client.patch(
+        f"{API}/goals",
+        json={"title": "Upgrade GPU", "target_amount": 15_000_000},
+        headers=_auth(token),
+    )
+    assert r.status_code == 200
+    assert r.json()["data"]["target_amount"] == 15_000_000
+
+    rows = client.get(f"{API}/goals", headers=_auth(token)).json()["data"]
+    assert len(rows) == 1
+    assert rows[0]["title"] == "Upgrade GPU"
+    # Progres dihitung dari donasi terverifikasi, bukan dari input klien.
+    assert rows[0]["current_amount"] == 150_000
+
+    # Panggilan kedua memperbarui baris yang sama, bukan menambah.
+    r = client.patch(f"{API}/goals", json={"target_amount": 20_000_000}, headers=_auth(token))
+    assert r.json()["data"]["target_amount"] == 20_000_000
+    rows = client.get(f"{API}/goals", headers=_auth(token)).json()["data"]
+    assert len(rows) == 1
+    assert rows[0]["title"] == "Upgrade GPU"
+
+
+def test_email_notifications_setting_roundtrip(client, creator):
+    token, _ = creator
+    me = client.get(f"{API}/creators/me", headers=_auth(token)).json()["data"]
+    assert me["settings"]["email_notifications"] is True
+
+    r = client.patch(
+        f"{API}/creators/me/settings",
+        json={"email_notifications": False},
+        headers=_auth(token),
+    )
+    assert r.json()["data"]["email_notifications"] is False
+
+    me = client.get(f"{API}/creators/me", headers=_auth(token)).json()["data"]
+    assert me["settings"]["email_notifications"] is False

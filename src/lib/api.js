@@ -191,6 +191,9 @@ export const api = {
 
   // --- supporters / analytics / goals
   supporters: (sort = 'total') => request(`/supporters?sort=${sort}`),
+  blockSupporter: (name) => request('/supporters/block', { method: 'POST', body: { name } }),
+  unblockSupporter: (name) =>
+    request(`/supporters/block?name=${encodeURIComponent(name)}`, { method: 'DELETE' }),
   analytics: (params = {}) => {
     const qs = new URLSearchParams(
       Object.entries(params).filter(([, v]) => v !== undefined && v !== ''),
@@ -199,6 +202,7 @@ export const api = {
   },
   goals: () => request('/goals'),
   createGoal: (body) => request('/goals', { method: 'POST', body }),
+  updateGoal: (body) => request('/goals', { method: 'PATCH', body }),
 
   // --- balance
   balance: () => request('/balance'),

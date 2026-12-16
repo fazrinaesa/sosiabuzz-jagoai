@@ -40,8 +40,12 @@ function MiniCard({ label, value, sub, icon: Icon, tone }) {
 }
 
 export default function CreatorBalance() {
-  const { balance, payouts, payoutAccounts, createPayout } = useStore()
+  const { balance, payouts, payoutAccounts, createPayout, addPayoutAccount } = useStore()
   const [open, setOpen] = useState(false)
+  const [acctOpen, setAcctOpen] = useState(false)
+  const [acctForm, setAcctForm] = useState({ type: 'bank', bank: '', number: '', holder: '' })
+  const [acctSaving, setAcctSaving] = useState(false)
+  const [acctError, setAcctError] = useState('')
   const [amount, setAmount] = useState('')
   const [accountId, setAccountId] = useState(
     payoutAccounts.find((a) => a.isDefault)?.id ?? payoutAccounts[0]?.id ?? '',
@@ -162,7 +166,7 @@ export default function CreatorBalance() {
           <MiniCard
             label="Rekening tujuan"
             value={payoutAccounts.length ? `${payoutAccounts.length} rekening` : 'Belum ada'}
-            sub={payoutAccounts.find((a) => a.isDefault)?.bank ?? 'Tambahkan di Pengaturan'}
+            sub={payoutAccounts.find((a) => a.isDefault)?.bank ?? payoutAccounts[0]?.bank ?? 'Tambahkan di Pengaturan'}
             icon={Building2}
             tone="bg-slate-100 text-slate-600"
           />
@@ -275,12 +279,12 @@ export default function CreatorBalance() {
         <section className="panel">
           <div className="panel-head">
             <h2 className="text-[15px] font-bold text-slate-900">Rekening tujuan</h2>
-            <a
-              href="/kreator/pengaturan"
+            <button
+              onClick={() => setAcctOpen(true)}
               className="inline-flex items-center gap-1 text-[12px] font-bold text-jago-600 hover:text-jago-700"
             >
               <Plus className="h-3.5 w-3.5" /> Tambah
-            </a>
+            </button>
           </div>
 
           <div className="divide-y divide-slate-100">
@@ -293,7 +297,11 @@ export default function CreatorBalance() {
                 <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
                   Tambahkan rekening dulu sebelum mencairkan dana.
                 </p>
-                <a href="/kreator/pengaturan" className="btn-soft btn-xs mt-3">
+                <a
+                  href="#"
+                  onClick={(e) => { e.preventDefault(); setAcctOpen(true) }}
+                  className="btn-soft btn-xs mt-3"
+                >
                   Tambah rekening
                 </a>
               </div>
@@ -478,6 +486,110 @@ export default function CreatorBalance() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Modal tambah rekening */}
+      <Modal
+        open={acctOpen}
+        onClose={() => setAcctOpen(false)}
+        title="Tambah rekening tujuan"
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="label">Jenis rekening</label>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { id: 'bank', label: 'Bank' },
+                { id: 'ewallet', label: 'E-wallet' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  onClick={() => setAcctForm((f) => ({ ...f, type: opt.id }))}
+                  className={`rounded-xl border px-3.5 py-2.5 text-[12.5px] font-bold transition ${
+                    acctForm.type === opt.id
+                      ? 'border-jago-500 bg-jago-50/40 text-jago-700 ring-2 ring-jago-100'
+                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="label">
+              {acctForm.type === 'bank' ? 'Nama bank' : 'Nama e-wallet'}
+            </label>
+            <input
+              className="input"
+              value={acctForm.bank}
+              onChange={(e) => setAcctForm((f) => ({ ...f, bank: e.target.value }))}
+              placeholder={acctForm.type === 'bank' ? 'BCA' : 'GoPay'}
+            />
+          </div>
+
+          <div>
+            <label className="label">Nomor rekening</label>
+            <input
+              className="input"
+              inputMode="numeric"
+              value={acctForm.number}
+              onChange={(e) => setAcctForm((f) => ({ ...f, number: e.target.value.replace(/\D/g, '') }))}
+              placeholder="8820 4471 9902"
+            />
+          </div>
+
+          <div>
+            <label className="label">Nama pemilik</label>
+            <input
+              className="input"
+              value={acctForm.holder}
+              onChange={(e) => setAcctForm((f) => ({ ...f, holder: e.target.value }))}
+              placeholder="Dimas Pratama"
+            />
+          </div>
+
+          {acctError && (
+            <p className="flex items-start gap-1.5 text-[11.5px] font-semibold text-rose-600">
+              <X className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {acctError}
+            </p>
+          )}
+
+          <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-slate-500">
+            Rekening baru akan diverifikasi sebelum bisa dipakai untuk pencairan. Proses verifikasi
+            biasanya 1×24 jam.
+          </p>
+
+          <div className="flex gap-2">
+            <button onClick={() => setAcctOpen(false)} className="btn-ghost flex-1">
+              Batal
+            </button>
+            <button
+              onClick={async () => {
+                if (!acctForm.bank || !acctForm.number || !acctForm.holder) {
+                  setAcctError('Semua kolom wajib diisi.')
+                  return
+                }
+                setAcctSaving(true)
+                setAcctError('')
+                try {
+                  await addPayoutAccount(acctForm)
+                  setAcctOpen(false)
+                  setAcctForm({ type: 'bank', bank: '', number: '', holder: '' })
+                } catch (err) {
+                  setAcctError(err.message || 'Gagal menambah rekening')
+                } finally {
+                  setAcctSaving(false)
+                }
+              }}
+              disabled={acctSaving}
+              className="btn-primary flex-1"
+            >
+              {acctSaving ? 'Menyimpan…' : 'Tambah rekening'}
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   )

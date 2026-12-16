@@ -23,6 +23,19 @@ const PRESETS = [
 export default function CreatorGoal() {
   const { goal, donations, updateGoal, creator } = useStore()
   const [saved, setSaved] = useState(false)
+  // Draft lokal: mengetik judul tidak boleh memicu PATCH per ketukan.
+  // Baru dikirim saat tombol Simpan ditekan.
+  const [draft, setDraft] = useState({ title: goal.title, target: goal.target })
+  const [saving, setSaving] = useState(false)
+
+  // `goal` baru terisi setelah hydrate API selesai. Sinkronkan draft tanpa
+  // effect: bandingkan nilai, bukan referensi (goal dibuat ulang tiap render).
+  const goalKey = `${goal.title}|${goal.target}`
+  const [seenKey, setSeenKey] = useState(goalKey)
+  if (seenKey !== goalKey) {
+    setSeenKey(goalKey)
+    setDraft({ title: goal.title, target: goal.target })
+  }
 
   // Progres dihitung dari dukungan terverifikasi, bukan angka yang diketik
   // manual — supaya konsisten dengan saldo & analitik (PRD F-13).
@@ -33,9 +46,15 @@ export default function CreatorGoal() {
   const hidden = !goal.target
   const remaining = Math.max(goal.target - collected, 0)
 
-  const save = () => {
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+  const save = async () => {
+    setSaving(true)
+    try {
+      await updateGoal(draft)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -57,9 +76,9 @@ export default function CreatorGoal() {
           >
             <ExternalLink className="h-4 w-4" /> Lihat halaman
           </a>
-          <button onClick={save} className="btn-primary">
+          <button onClick={save} disabled={saving} className="btn-primary">
             {saved ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-            {saved ? 'Tersimpan' : 'Simpan'}
+            {saving ? 'Menyimpan…' : saved ? 'Tersimpan' : 'Simpan'}
           </button>
         </div>
       </div>
@@ -128,12 +147,12 @@ export default function CreatorGoal() {
               <div>
                 <label className="label">Judul target</label>
                 <input
-                  value={goal.title}
-                  onChange={(e) => updateGoal({ title: e.target.value.slice(0, 150) })}
+                  value={draft.title}
+                  onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value.slice(0, 150) }))}
                   placeholder="mis. Upgrade GPU buat training"
                   className="input"
                 />
-                <p className="mt-1.5 text-[11px] text-slate-400">{goal.title.length}/150</p>
+                <p className="mt-1.5 text-[11px] text-slate-400">{draft.title.length}/150</p>
               </div>
 
               <div>
@@ -144,10 +163,10 @@ export default function CreatorGoal() {
                   </span>
                   <input
                     inputMode="numeric"
-                    value={goal.target ? Number(goal.target).toLocaleString('id-ID') : ''}
+                    value={draft.target ? Number(draft.target).toLocaleString('id-ID') : ''}
                     onChange={(e) => {
                       const raw = e.target.value.replace(/\D/g, '')
-                      updateGoal({ target: raw ? Number(raw) : 0 })
+                      setDraft((d) => ({ ...d, target: raw ? Number(raw) : 0 }))
                     }}
                     placeholder="0"
                     className="input !pl-9 !text-[15px] !font-bold"
@@ -166,9 +185,9 @@ export default function CreatorGoal() {
                   {PRESETS.map((p) => (
                     <button
                       key={p.value}
-                      onClick={() => updateGoal({ target: p.value })}
+                      onClick={() => setDraft((d) => ({ ...d, target: p.value }))}
                       className={`rounded-full px-3 py-1.5 text-[12px] font-bold transition ${
-                        Number(goal.target) === p.value
+                        Number(draft.target) === p.value
                           ? 'bg-slate-900 text-white'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
@@ -197,7 +216,7 @@ export default function CreatorGoal() {
                   type="button"
                   role="switch"
                   aria-checked={!hidden}
-                  onClick={() => updateGoal({ target: hidden ? 15_000_000 : 0 })}
+                  onClick={() => setDraft((d) => ({ ...d, target: d.target ? 0 : 15_000_000 }))}
                   className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${
                     !hidden ? 'bg-jago-600' : 'bg-slate-300'
                   }`}

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from ..deps import CurrentCreator, SessionDep
 from ..errors import NotFoundError, ValidationError
 from ..models import Donation, Goal
-from ..schemas import AnalyticsDaily, AnalyticsSummary, GoalCreate, GoalOut
+from ..schemas import AnalyticsDaily, AnalyticsSummary, GoalCreate, GoalOut, GoalUpdate
 
 router = APIRouter(tags=["analytics"])
 
@@ -115,5 +115,46 @@ async def create_goal(payload: GoalCreate, creator: CurrentCreator, session: Ses
             "id": goal.id,
             "title": goal.title,
             "target_amount": goal.target_amount,
+        }
+    }
+
+
+@router.patch("/goals", response_model=dict)
+async def update_active_goal(
+    payload: GoalUpdate, creator: CurrentCreator, session: SessionDep
+):
+    """Upsert target aktif — satu kreator punya satu target berjalan.
+
+    Frontend mengelola satu target (judul + nominal), jadi endpoint ini
+    membuat baris baru bila belum ada, bukan menuntut ID dari klien.
+    """
+    goal = await session.scalar(
+        select(Goal).where(
+            Goal.creator_id == creator.id,
+            Goal.is_active.is_(True),
+            Goal.deleted_at.is_(None),
+        )
+    )
+    data = payload.model_dump(exclude_unset=True)
+
+    if goal is None:
+        goal = Goal(
+            creator_id=creator.id,
+            title=data.get("title") or "Target dukungan",
+            target_amount=data.get("target_amount") or 0,
+        )
+        session.add(goal)
+    else:
+        for key, value in data.items():
+            if value is not None:
+                setattr(goal, key, value)
+
+    await session.commit()
+    return {
+        "data": {
+            "id": goal.id,
+            "title": goal.title,
+            "target_amount": goal.target_amount,
+            "is_active": goal.is_active,
         }
     }

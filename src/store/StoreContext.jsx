@@ -106,6 +106,9 @@ function reducer(state, action) {
     case 'updateSettings':
       return { ...state, settings: { ...state.settings, ...action.payload } }
 
+    case 'updateCreator':
+      return { ...state, creator: { ...state.creator, ...action.payload } }
+
     // Pesan pendukung disembunyikan dari halaman publik & overlay, tapi tetap
     // tersimpan untuk audit (PRD F-07).
     case 'toggleMessage':
@@ -151,6 +154,20 @@ function reducer(state, action) {
         completedAt: null,
       }
       return { ...state, payouts: [payout, ...state.payouts] }
+    }
+
+    case 'addPayoutAccount': {
+      const { type, bank, number, holder } = action.payload
+      const account = {
+        id: uid('acc'),
+        type: type || 'bank',
+        bank: bank || '',
+        number,
+        holder,
+        verified: false,
+        isDefault: state.payoutAccounts.length === 0,
+      }
+      return { ...state, payoutAccounts: [...state.payoutAccounts, account] }
     }
 
     case 'reset':
@@ -236,13 +253,18 @@ export function StoreProvider({ children }) {
   /* ---------------- API hydration ---------------- */
 
   const loadFromApi = useCallback(async () => {
-    const [me, donationsRes, balanceRes, payoutsRes, accountsRes] = await Promise.all([
-      api.me(),
-      api.donations({ per_page: 100 }),
-      api.balance(),
-      api.payouts(),
-      api.payoutAccounts(),
-    ])
+    const [me, donationsRes, balanceRes, payoutsRes, accountsRes, goalsRes, supportersRes] =
+      await Promise.all([
+        api.me(),
+        api.donations({ per_page: 100 }),
+        api.balance(),
+        api.payouts(),
+        api.payoutAccounts(),
+        api.goals(),
+        api.supporters(),
+      ])
+
+    const activeGoal = goalsRes.data?.[0]
 
     dispatch({
       type: 'hydrate',
@@ -252,6 +274,16 @@ export function StoreProvider({ children }) {
         donations: donationsRes.data.map(mapDonation),
         payouts: payoutsRes.data.map(mapPayout),
         payoutAccounts: accountsRes.data.map(mapAccount),
+        // Jangan jatuh ke seed: kalau kreator belum membuat target, tampilkan
+        // kosong — lebih baik "belum ada target" daripada judul karangan.
+        goal: {
+          title: activeGoal?.title ?? '',
+          target: activeGoal?.target_amount ?? 0,
+          current: activeGoal?.current_amount ?? 0,
+        },
+        blockedSupporters: (supportersRes.data ?? [])
+          .filter((s) => s.is_blocked)
+          .map((s) => s.name),
       },
     })
     return mapBalance(balanceRes.data)
@@ -466,6 +498,18 @@ export function StoreProvider({ children }) {
         if (d) broadcast(d)
       },
 
+      // Profil kreator (nama + bio). Mode demo cukup di state lokal.
+      updateProfile: async (payload) => {
+        dispatch({ type: 'updateCreator', payload })
+        if (live) {
+          await api.updateMe({
+            display_name: payload.displayName,
+            bio: payload.bio,
+          })
+          await refresh()
+        }
+      },
+
       updateSettings: async (payload) => {
         if (live) {
           const body = toSettingsPayload(payload)
@@ -494,11 +538,29 @@ export function StoreProvider({ children }) {
         dispatch({ type: 'replyMessage', id, reply })
       },
 
-      // Belum punya endpoint backend — tetap lokal, dicatat di README.
-      toggleBlockSupporter: (name) => dispatch({ type: 'toggleBlockSupporter', name }),
+      // Blokir pendukung (PRD F-08) — tersimpan di backend pada mode API.
+      toggleBlockSupporter: async (name) => {
+        if (live) {
+          const blocked = state.blockedSupporters.includes(name)
+          if (blocked) await api.unblockSupporter(name)
+          else await api.blockSupporter(name)
+          await refresh()
+          return
+        }
+        dispatch({ type: 'toggleBlockSupporter', name })
+      },
 
-      // Target dikelola lokal pada mode API sampai endpoint PATCH /goals ada.
-      updateGoal: (payload) => dispatch({ type: 'updateGoal', payload }),
+      // Target dukungan (PRD F-13). Mode API memakai PATCH /goals (upsert).
+      // Kedua field selalu dikirim: kalau hanya `title` yang berubah saat baris
+      // belum ada, target_amount akan tersimpan 0 dan pilihan preset hilang.
+      updateGoal: async (payload) => {
+        dispatch({ type: 'updateGoal', payload })
+        if (live) {
+          const next = { ...state.goal, ...payload }
+          await api.updateGoal({ title: next.title || '', target_amount: next.target ?? 0 })
+          await refresh()
+        }
+      },
 
       createPayout: async (payload) => {
         if (live) {
@@ -511,6 +573,20 @@ export function StoreProvider({ children }) {
           return
         }
         dispatch({ type: 'createPayout', ...payload })
+      },
+
+      addPayoutAccount: async (payload) => {
+        if (live) {
+          await api.addPayoutAccount({
+            account_type: payload.type,
+            bank_code: payload.bank,
+            account_number: payload.number,
+            account_name: payload.holder,
+          })
+          await refresh()
+          return
+        }
+        dispatch({ type: 'addPayoutAccount', payload })
       },
 
       reset: () => dispatch({ type: 'reset' }),

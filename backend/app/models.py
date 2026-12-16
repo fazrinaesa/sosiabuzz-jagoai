@@ -223,3 +223,22 @@ class OverlayToken(Base):
     kind: Mapped[str] = mapped_column(String(30), default="alert")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class BlockedSupporter(Base, TimestampMixin):
+    """Pendukung yang diblokir kreator (PRD F-08).
+
+    Kunci blokir adalah nama tampilan karena itu satu-satunya identitas yang
+    konsisten antar donasi; email bersifat opsional dan sering tidak diisi.
+    """
+
+    __tablename__ = "blocked_supporters"
+    __table_args__ = (
+        UniqueConstraint("creator_id", "name", name="uq_blocked_supporters_creator_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    creator_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("creators.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))

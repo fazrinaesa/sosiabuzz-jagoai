@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Copy,
   Check,
@@ -14,8 +14,10 @@ import {
   MessageSquare,
   QrCode,
   Target,
+  RefreshCw,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
+import { api } from '../../lib/api'
 import { OVERLAY_THEMES } from '../../lib/mockData'
 import { rupiah } from '../../lib/format'
 import { AlertCard } from '../OverlayPage'
@@ -30,9 +32,11 @@ const KIND_ICONS = {
 }
 
 export default function CreatorOverlay() {
-  const { creator, settings, updateSettings, verify, donations } = useStore()
+  const { creator, settings, updateSettings, verify, donations, apiEnabled } = useStore()
   const [copied, setCopied] = useState(null)
   const [tab, setTab] = useState('setup')
+  const [tokens, setTokens] = useState(null)
+  const [rotating, setRotating] = useState(null)
 
   const base = `${window.location.origin}/overlay/${creator.handle}`
   const overlayKinds = [
@@ -44,6 +48,32 @@ export default function CreatorOverlay() {
   ]
   const sample = { name: 'Nisa', amount: 10_000, message: 'Makasih live-nya!' }
   const theme = OVERLAY_THEMES.find((t) => t.id === settings.overlayTheme) ?? OVERLAY_THEMES[0]
+
+  // Ambil token overlay dari backend saat mode API aktif.
+  useEffect(() => {
+    if (!apiEnabled) return
+    api.overlayTokens().then(({ data }) => {
+      setTokens(Object.fromEntries(data.map((t) => [t.kind, t.token])))
+    }).catch(() => {})
+  }, [apiEnabled])
+
+  // URL overlay memakai token saat tersedia (mode API).
+  const urlWithToken = (kind, url) => {
+    if (tokens?.[kind]) return `${url}?t=${tokens[kind]}`
+    return url
+  }
+
+  const rotateToken = async (kind) => {
+    setRotating(kind)
+    try {
+      const { data } = await api.rotateOverlayToken(kind)
+      setTokens((prev) => ({ ...prev, [kind]: data.token }))
+    } catch {
+      /* abaikan — token lama tetap berlaku */
+    } finally {
+      setRotating(null)
+    }
+  }
 
   const copy = async (text, id) => {
     try {
@@ -159,6 +189,7 @@ export default function CreatorOverlay() {
               <ul className="divide-y divide-slate-100">
                 {overlayKinds.map((o) => {
                   const Icon = KIND_ICONS[o.id] ?? Sparkles
+                  const fullUrl = urlWithToken(o.id, o.url)
                   return (
                     <li key={o.id} className="flex items-center gap-3 px-5 py-3">
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600">
@@ -166,12 +197,22 @@ export default function CreatorOverlay() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-bold text-slate-900">{o.label}</p>
-                        <p className="truncate font-mono text-[10.5px] text-slate-400" title={o.url}>
-                          {o.url.replace(window.location.origin, '')}
+                        <p className="truncate font-mono text-[10.5px] text-slate-400" title={fullUrl}>
+                          {fullUrl.replace(window.location.origin, '')}
                         </p>
                       </div>
+                      {apiEnabled && (
+                        <button
+                          onClick={() => rotateToken(o.id)}
+                          disabled={rotating === o.id}
+                          title="Putar ulang token"
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${rotating === o.id ? 'animate-spin' : ''}`} />
+                        </button>
+                      )}
                       <button
-                        onClick={() => copy(o.url, o.id)}
+                        onClick={() => copy(fullUrl, o.id)}
                         className="btn-ghost btn-xs"
                         aria-label={`Salin URL ${o.label}`}
                       >
@@ -196,11 +237,11 @@ export default function CreatorOverlay() {
                 <Sparkles className="h-4 w-4 text-sawer-500" /> URL Browser Source
               </h2>
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-                <code className="min-w-0 flex-1 truncate text-[11.5px] text-slate-600" title={base}>
-                  {base}
+                <code className="min-w-0 flex-1 truncate text-[11.5px] text-slate-600" title={urlWithToken('alert', base)}>
+                  {urlWithToken('alert', base)}
                 </code>
                 <button
-                  onClick={() => copy(base, 'main')}
+                  onClick={() => copy(urlWithToken('alert', base), 'main')}
                   className="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900"
                   aria-label="Salin URL overlay"
                 >
@@ -214,7 +255,7 @@ export default function CreatorOverlay() {
 
               <div className="mt-3 flex gap-2">
                 <a
-                  href={base}
+                  href={urlWithToken('alert', base)}
                   target="_blank"
                   rel="noreferrer"
                   className="btn-ghost btn-xs min-w-0 flex-1"

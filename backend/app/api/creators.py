@@ -36,6 +36,7 @@ def _settings_out(s: CreatorSettings) -> SettingsOut:
         tts_enabled=s.tts_enabled,
         tts_min_amount=s.tts_min_amount,
         gif_enabled=s.gif_enabled,
+        email_notifications=s.email_notifications,
     )
 
 

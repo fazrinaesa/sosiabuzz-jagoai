@@ -58,13 +58,33 @@ const TABS = [
 ]
 
 export default function CreatorSettings() {
-  const { creator, settings, updateSettings, reset } = useStore()
+  const { creator, settings, updateSettings, reset, updateProfile } = useStore()
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [tab, setTab] = useState('profil')
+  const [profile, setProfile] = useState({
+    displayName: creator.displayName ?? '',
+    bio: creator.bio ?? '',
+  })
 
-  const save = () => {
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+  // `creator` baru terisi setelah hydrate API. Sinkronkan tanpa effect:
+  // bandingkan nilai, bukan referensi (objek creator dibuat ulang tiap render).
+  const creatorKey = `${creator.displayName}|${creator.bio ?? ''}`
+  const [seenKey, setSeenKey] = useState(creatorKey)
+  if (seenKey !== creatorKey) {
+    setSeenKey(creatorKey)
+    setProfile({ displayName: creator.displayName ?? '', bio: creator.bio ?? '' })
+  }
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      if (updateProfile) await updateProfile(profile)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -77,9 +97,9 @@ export default function CreatorSettings() {
             Profil, aturan donasi, dan notifikasi. Tampilan alert diatur di halaman Overlay.
           </p>
         </div>
-        <button onClick={save} className="btn-primary">
+        <button onClick={save} disabled={saving} className="btn-primary">
           {saved ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-          {saved ? 'Tersimpan' : 'Simpan perubahan'}
+          {saving ? 'Menyimpan…' : saved ? 'Tersimpan' : 'Simpan perubahan'}
         </button>
       </div>
 
@@ -137,7 +157,11 @@ export default function CreatorSettings() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="label">Nama tampilan</label>
-                  <input className="input" defaultValue={creator.displayName} />
+                  <input
+                    className="input"
+                    value={profile.displayName}
+                    onChange={(e) => setProfile((p) => ({ ...p, displayName: e.target.value.slice(0, 100) }))}
+                  />
                 </div>
                 <div>
                   <label className="label">Username</label>
@@ -149,7 +173,11 @@ export default function CreatorSettings() {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="label">Bio singkat</label>
-                  <textarea className="input min-h-[76px] resize-y" defaultValue={creator.bio} />
+                  <textarea
+                    className="input min-h-[76px] resize-y"
+                    value={profile.bio}
+                    onChange={(e) => setProfile((p) => ({ ...p, bio: e.target.value.slice(0, 500) }))}
+                  />
                   <p className="mt-1.5 text-[11px] text-slate-400">
                     Tampil di halaman donasi publik dan kartu pendukung.
                   </p>
