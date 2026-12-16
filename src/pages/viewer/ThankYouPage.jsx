@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { rupiah } from '../../lib/format'
-import { STATUS, getChargeStatus, isFinalStatus, PaymentError } from '../../services/payments'
+import { STATUS, getChargeStatus, isFinalStatus, isPrematureFail, PaymentError } from '../../services/payments'
 
 const POLL_MS = 3000
 
@@ -34,11 +34,16 @@ export default function ThankYouPage() {
 
   const [summary] = useState(readSummary)
   const [status, setStatus] = useState(STATUS.PENDING)
+  const [charge, setCharge] = useState(null)
   const [error, setError] = useState(null)
+
+  // FAILED dini: QR masih hidup, jadi polling jangan berhenti — penonton
+  // mungkin masih membayar dan statusnya bisa berubah jadi PAID.
+  const premature = isPrematureFail({ status, ...charge })
 
   // Poll status pembayaran sampai final.
   useEffect(() => {
-    if (!payId || isFinalStatus(status)) return
+    if (!payId || (isFinalStatus(status) && !premature)) return
 
     let cancelled = false
     let timer
@@ -48,8 +53,9 @@ export default function ThankYouPage() {
         const res = await getChargeStatus(payId)
         if (cancelled) return
         setStatus(res.status)
+        setCharge(res)
         setError(null)
-        if (!isFinalStatus(res.status)) timer = setTimeout(tick, POLL_MS)
+        if (!isFinalStatus(res.status) || isPrematureFail(res)) timer = setTimeout(tick, POLL_MS)
       } catch (err) {
         if (cancelled) return
         setError(err instanceof PaymentError ? err.message : 'Gagal memeriksa status.')
@@ -65,9 +71,20 @@ export default function ThankYouPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [payId, status])
+  }, [payId, status, premature])
 
   const view = useMemo(() => {
+    // Didahulukan: FAILED tapi masa bayar belum habis → jangan bilang gagal.
+    if (premature) {
+      return {
+        icon: Clock,
+        ring: 'bg-amber-500 shadow-amber-200',
+        title: 'Pembayaran belum terdeteksi',
+        desc: 'Kalau kamu sudah membayar, statusnya menyusul otomatis. QR pembayaran masih berlaku sampai batas waktu di bawah.',
+        tone: 'from-amber-50',
+      }
+    }
+
     switch (status) {
       case STATUS.PAID:
         return {
@@ -111,10 +128,10 @@ export default function ThankYouPage() {
           tone: 'from-slate-50',
         }
     }
-  }, [status])
+  }, [status, premature])
 
   const Icon = view.icon
-  const isPending = !isFinalStatus(status)
+  const isPending = !isFinalStatus(status) || premature
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -179,6 +196,32 @@ export default function ThankYouPage() {
                 <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-900">
                   {error} Mencoba lagi…
                 </p>
+              )}
+
+              {premature && (
+                <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-900">
+                  <b>Status belum final.</b> Layanan pembayaran menandai tagihan ini gagal lebih
+                  cepat dari masa berlakunya. QR-nya masih bisa dibayar
+                  {charge?.expiresAt
+                    ? ` sampai ${new Date(charge.expiresAt).toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        timeZone: 'Asia/Jakarta',
+                      })} WIB`
+                    : ''}
+                  . Simpan halaman ini atau buka lagi QR-nya.
+                </p>
+              )}
+
+              {premature && charge?.checkoutUrl && (
+                <a
+                  href={charge.checkoutUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-primary mt-3 w-full !text-[12px]"
+                >
+                  Buka lagi halaman pembayaran <ArrowRight className="h-3.5 w-3.5" />
+                </a>
               )}
 
               {demo && (

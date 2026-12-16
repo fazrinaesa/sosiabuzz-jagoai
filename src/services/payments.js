@@ -34,6 +34,17 @@ export const STATUS = {
 export const isFinalStatus = (s) =>
   s === STATUS.PAID || s === STATUS.EXPIRED || s === STATUS.FAILED || s === STATUS.REJECTED
 
+/**
+ * Gateway pernah menandai tagihan FAILED padahal masa bayarnya belum habis —
+ * status dicocokkan terlalu dini (sekitar detik ke-60), sementara QR Duitku
+ * masih berlaku sampai `expiresAt`. Jangan tampilkan "pembayaran gagal" ke
+ * penonton selama QR-nya masih bisa discan dan uangnya masih bisa masuk.
+ */
+export const isPrematureFail = (c) =>
+  c?.status === STATUS.FAILED &&
+  Boolean(c.expiresAt) &&
+  new Date(c.expiresAt).getTime() > Date.now()
+
 /* ------------------------------------------------------------------ */
 /* Error yang bisa ditampilkan ke penonton                             */
 /* ------------------------------------------------------------------ */
