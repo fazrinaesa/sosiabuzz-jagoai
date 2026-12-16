@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "mock": "node --env-file-if-exists=.env server/index.js",
     "dev:all": "node --env-file-if-exists=.env server/index.js & vite",
-    "verify:backend": "node server/verify.cjs"
+    "verify:backend": "node server/verify-run.cjs",
+    "verify:direct": "node server/verify.cjs"
   },
   "dependencies": {
     "lucide-react": "^1.89.0",

@@ -23,6 +23,8 @@ const JAGOAI_PAY_URL = process.env.JAGOAI_PAY_URL ?? 'https://pay.jagoai.dev'
 const JAGOAI_PAY_KEY = process.env.JAGOAI_PAY_KEY ?? ''
 const LIVE = Boolean(JAGOAI_PAY_KEY)
 const WEBHOOK_SECRET = process.env.JAGOAI_PAY_WEBHOOK_SECRET ?? ''
+/** Masa bayar tagihan (detik). QRIS/e-wallet maks 1 jam, VA maks 24 jam. */
+const PAY_EXPIRY_SECONDS = Number(process.env.PAY_EXPIRY_SECONDS ?? 900)
 
 /** @type {Map<string, {payId:string, orderId:string, amount:number, status:string, createdAt:number, expiresAt:number, meta:object, demo:boolean}>} */
 const charges = new Map()
@@ -161,7 +163,7 @@ async function createDonation(req, res) {
         description: `Dukungan untuk ${creatorHandle ?? 'kreator'}`,
         customer: { name, email },
         metadata: { orderId, message },
-        expiresInSeconds: 900,
+        expiresInSeconds: PAY_EXPIRY_SECONDS,
       }),
     })
 
@@ -236,18 +238,53 @@ const publicCharge = (c) => ({
 })
 
 /* ------------------------------------------------------------------ */
+/* LIVE: tagihan yang belum lunas tidak akan berubah sendiri tanpa    */
+/* webhook. Tanyakan langsung ke gateway — dibatasi 1x / 5 detik.     */
+/* ------------------------------------------------------------------ */
+
+const POLL_MIN_INTERVAL = 5_000
+const OPEN_STATUS = new Set(['PENDING', 'REVIEW'])
+
+async function refreshFromGateway(c) {
+  if (!LIVE || !c || !OPEN_STATUS.has(c.status) || c.channel === 'manual') return c
+  if (c.lastPollAt && Date.now() - c.lastPollAt < POLL_MIN_INTERVAL) return c
+  c.lastPollAt = Date.now()
+  try {
+    const r = await fetch(
+      `${JAGOAI_PAY_URL}/api/jagoai-pay/v1/charges/${encodeURIComponent(c.payId)}`,
+      { headers: { 'X-JagoaiPay-Key': JAGOAI_PAY_KEY } },
+    )
+    if (!r.ok) return c
+    const d = await r.json().catch(() => null)
+    if (d?.status && d.status !== c.status) {
+      console.log(`[LIVE] ${c.payId} ${c.status} → ${d.status}`)
+      c.status = d.status
+    }
+    if (d?.paidAt) c.paidAt = new Date(d.paidAt).getTime()
+  } catch (e) {
+    console.warn('[LIVE] cek status gagal:', e.message)
+  }
+  return c
+}
+
+/* ------------------------------------------------------------------ */
 /* GET /donations/:payId                                               */
 /* ------------------------------------------------------------------ */
 
-function getDonation(res, payId) {
+async function getDonation(res, payId) {
   const c = charges.get(payId)
   if (!c) return fail(res, 404, 'not_found', 'Tagihan tidak ditemukan')
+  await refreshFromGateway(c)
   if (isExpired(c) && c.status === 'PENDING') c.status = 'EXPIRED'
   return json(res, 200, {
     payId: c.payId,
     status: c.status,
     amount: c.amount,
     paidAt: c.paidAt ?? null,
+    // Dipakai halaman terima kasih untuk tahu apakah masa bayar masih terbuka:
+    // gateway bisa menandai FAILED padahal QR masih berlaku sampai expiresAt.
+    expiresAt: new Date(c.expiresAt).toISOString(),
+    checkoutUrl: c.checkoutUrl ?? null,
     ...(c.channel === 'manual'
       ? {
           channel: 'manual',

@@ -2,9 +2,9 @@
  * Verifikasi runtime backend — dipakai sebagai bukti uji.
  * Jalankan: node server/verify.cjs
  */
-const SECRET = 'dev-secret-lokal'
+const SECRET = process.env.VERIFY_SECRET ?? 'dev-secret-lokal'
 const crypto = require('node:crypto')
-const BASE = 'http://localhost:4000'
+const BASE = process.env.VERIFY_BASE ?? 'http://localhost:4000'
 
 const sign = (t, b) => crypto.createHmac('sha256', SECRET).update(t + '.' + b).digest('hex')
 
@@ -82,6 +82,18 @@ const check = (label, ok, detail = '') => {
   console.log('\n== status awal ==')
   const s1 = await call('/donations/' + payId)
   check('status PENDING', s1.data.status === 'PENDING')
+
+  console.log('\n== kontrak status (dipakai halaman terima kasih) ==')
+  check(
+    'expiresAt dikirim dan masih di masa depan',
+    !!s1.data.expiresAt && new Date(s1.data.expiresAt).getTime() > Date.now(),
+    s1.data.expiresAt,
+  )
+  check(
+    'checkoutUrl dikirim',
+    typeof s1.data.checkoutUrl === 'string' && s1.data.checkoutUrl.length > 0,
+    s1.data.checkoutUrl,
+  )
 
   console.log('\n== verifikasi tanda tangan webhook ==')
   const body = JSON.stringify({
