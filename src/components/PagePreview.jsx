@@ -10,7 +10,7 @@ import {
   Share2,
 } from 'lucide-react'
 import { rupiah, numberID, timeAgo } from '../lib/format'
-import { QUICK_AMOUNTS } from '../lib/mockData'
+import { QUICK_AMOUNTS } from '../lib/donationRules'
 import Avatar from './Avatar'
 import { PAGE_THEMES, COVER_PRESETS } from '../lib/pageTheme'
 

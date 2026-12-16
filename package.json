@@ -7,11 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "mock": "node --env-file-if-exists=.env server/index.js",
+    "dev:all": "node --env-file-if-exists=.env server/index.js & vite",
+    "verify:backend": "node server/verify-run.cjs",
+    "verify:direct": "node server/verify.cjs"
   },
   "dependencies": {
     "lucide-react": "^1.89.0",
-    "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

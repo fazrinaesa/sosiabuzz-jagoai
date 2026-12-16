@@ -17,7 +17,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
-import { QUICK_AMOUNTS } from '../../lib/mockData'
+import { QUICK_AMOUNTS } from '../../lib/donationRules'
 import { rupiah, numberID, timeAgo } from '../../lib/format'
 import Avatar from '../../components/Avatar'
 import { PAGE_THEMES, COVER_PRESETS } from '../../lib/pageTheme'
@@ -41,13 +41,30 @@ export default function TribePage() {
   const showQuick = settings.pageShowQuickAmounts !== false
   const showTrust = settings.pageShowTrustBadges !== false
 
+  // Yang dibagikan adalah tautan pendek donasi, bukan URL halaman ini —
+  // kreator menempelkannya di bio, penonton langsung mendarat di form.
+  const donationUrl = `${window.location.origin}/jagoai`
+
   const share = async () => {
+    // Di HP, pakai sheet bawaan sistem (WhatsApp, IG, dll).
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Dukung ${creator.displayName}`,
+          text: `Kirim dukungan untuk ${creator.displayName} lewat QRIS.`,
+          url: donationUrl,
+        })
+        return
+      } catch {
+        // Pengguna membatalkan sheet — jatuh ke salin.
+      }
+    }
     try {
-      await navigator.clipboard.writeText(window.location.href)
+      await navigator.clipboard.writeText(donationUrl)
       setShareCopied(true)
       setTimeout(() => setShareCopied(false), 1800)
     } catch {
-      /* ignore */
+      /* clipboard diblokir browser */
     }
   }
 
@@ -74,6 +91,7 @@ export default function TribePage() {
           <button
             onClick={share}
             className="ml-auto flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-[12px] font-bold text-slate-600 transition hover:bg-slate-50"
+            aria-label="Bagikan tautan donasi"
           >
             <Share2 className="h-3.5 w-3.5" />
             {shareCopied ? 'Tersalin' : 'Bagikan'}
@@ -210,6 +228,7 @@ export default function TribePage() {
         )}
 
         {/* Supporters */}
+        {settings.showTopSupporters !== false && topSupporters.length > 0 && (
         <section className="mt-8">
           <div className="flex items-end justify-between">
             <h2 className="text-[15px] font-extrabold text-slate-900">Pendukung teratas</h2>
@@ -239,8 +258,10 @@ export default function TribePage() {
             ))}
           </div>
         </section>
+        )}
 
         {/* Recent messages */}
+        {settings.showMessages !== false && verified.length > 0 && (
         <section className="mt-8">
           <h2 className="text-[15px] font-extrabold text-slate-900">Pesan terbaru</h2>
           <div className="mt-3 space-y-2.5">
@@ -259,6 +280,7 @@ export default function TribePage() {
             ))}
           </div>
         </section>
+        )}
 
         {/* Quick amounts */}
         {showQuick && (

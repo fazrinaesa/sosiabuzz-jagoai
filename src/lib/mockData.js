@@ -20,15 +20,6 @@ export const CREATOR = {
   goal: { title: 'Upgrade GPU buat training', target: 15_000_000, current: 9_430_000 },
 }
 
-export const QUICK_AMOUNTS = [5000, 10000, 25000, 50000, 100000, 250000]
-
-export const PRESET_MESSAGES = [
-  'Semangat live-nya! 🔥',
-  'Makasih ilmunya, bang!',
-  'Traktir kopi buat ngoding ☕',
-  'Request bahas RAG dong',
-]
-
 export const SEED_DONATIONS = [
   {
     id: 'don_a1',

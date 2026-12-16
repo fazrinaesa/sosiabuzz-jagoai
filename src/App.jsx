@@ -6,6 +6,7 @@ import RoleSwitcher from './components/RoleSwitcher'
 import LandingPage from './pages/LandingPage'
 import StartPage from './pages/StartPage'
 import LoginPage from './pages/LoginPage'
+import ShortLinkPage, { NotFoundPage } from './pages/ShortLinkPage'
 import CreatorDashboard from './pages/creator/CreatorDashboard'
 import CreatorDonations from './pages/creator/CreatorDonations'
 import CreatorSupporters from './pages/creator/CreatorSupporters'
@@ -16,7 +17,8 @@ import CreatorBalance from './pages/creator/CreatorBalance'
 import CreatorGoal from './pages/creator/CreatorGoal'
 import CreatorAppearance from './pages/creator/CreatorAppearance'
 import TribePage from './pages/viewer/TribePage'
-import SupportPage from './pages/viewer/SupportPage'
+import SupportPage from './pages/viewer/support'
+import ThankYouPage from './pages/viewer/ThankYouPage'
 import OverlayPage from './pages/OverlayPage'
 import ExtraOverlayPage from './pages/ExtraOverlayPage'
 
@@ -59,6 +61,9 @@ export default function App() {
         <Route path="/start" element={<StartPage />} />
         <Route path="/masuk" element={<LoginPage />} />
 
+        {/* Tautan pendek untuk bio / chat live */}
+        <Route path="/jagoai" element={<ShortLinkPage />} />
+
         {/* Creator console. Path lama /admin dialihkan agar tautan yang
             sudah beredar tidak berakhir di halaman pemilih peran. */}
         <Route path="/admin/*" element={<LegacyAdminRedirect />} />
@@ -77,12 +82,14 @@ export default function App() {
         {/* Public / viewer */}
         <Route path="/:handle/tribe" element={<TribePage />} />
         <Route path="/:handle/support" element={<SupportPage />} />
+        <Route path="/:handle/thank-you" element={<ThankYouPage />} />
 
         {/* OBS Browser Source */}
         <Route path="/overlay/:handle" element={<OverlayRoute />} />
         <Route path="/overlay/:handle/:kind" element={<ExtraOverlayPage />} />
 
-        <Route path="*" element={<Navigate to="/start" replace />} />
+        {/* 404 sungguhan — bukan diam-diam dilempar ke /start */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       <RoleSwitcher />
     </StoreProvider>

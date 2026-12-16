@@ -12,15 +12,18 @@ export default function RoleSwitcher() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
 
-  // Hidden on the overlay (must stay clean for OBS), on the chooser itself,
-  // and on auth — kamu belum masuk, jadi belum ada peran untuk dipindah.
-  // Di halaman kreator, pindah peran sudah ada di menu profil topbar supaya
-  // tidak ada tombol melayang yang menutupi konten.
+  // Disembunyikan di:
+  // - overlay (harus bersih untuk OBS)
+  // - /kreator (pindah peran sudah ada di menu profil topbar — tombol melayang
+  //   di sini akan menutupi konten)
+  // - /start dan /masuk (belum ada peran untuk dipindah)
+  // - form donasi (ada StickySubmitBar — jangan menutupi tombol bayar)
   if (
     pathname.startsWith('/overlay') ||
     pathname.startsWith('/kreator') ||
     pathname === '/start' ||
-    pathname === '/masuk'
+    pathname === '/masuk' ||
+    /\/support$/.test(pathname)
   ) {
     return null
   }
