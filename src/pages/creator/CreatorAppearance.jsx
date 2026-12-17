@@ -12,7 +12,6 @@ import {
   RotateCcw,
   Save,
   Smartphone,
-  Sparkles,
   Tablet,
   Target,
   Type,
@@ -24,7 +23,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext'
 import PagePreview from '../../components/PagePreview'
 import ImageUpload from '../../components/ImageUpload'
-import { rupiah } from '../../lib/format'
+import { api } from '../../lib/api'
 
 const DEVICES = [
   { id: 'mobile', label: 'Mobile', icon: Smartphone, width: 390 },
@@ -122,12 +121,16 @@ export default function CreatorAppearance() {
     donations,
     topSupporters,
     apiEnabled,
+    mode,
   } = useStore()
+  const uploadEnabled = apiEnabled && mode === 'ready'
 
   const [device, setDevice] = useState('mobile')
   const [open, setOpen] = useState('cover')
   const [draft, setDraft] = useState(INITIAL_FORM)
-  const [profile, setProfile] = useState({ displayName: '', bio: '' })
+  const [profile, setProfile] = useState({ displayName: '', bio: '', handle: '' })
+  const [handleCheck, setHandleCheck] = useState({ handle: '', message: '' })
+  const [saveError, setSaveError] = useState('')
   const [goalDraft, setGoalDraft] = useState({ title: '', target: 0, description: '' })
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -158,6 +161,7 @@ export default function CreatorAppearance() {
     setProfile({
       displayName: creator.displayName ?? '',
       bio: creator.bio ?? '',
+      handle: creator.handle ?? '',
     })
     setGoalDraft({
       title: creator.goal?.title ?? '',
@@ -167,6 +171,23 @@ export default function CreatorAppearance() {
     // sengaja hanya saat mount — draft tidak boleh tertimpa tiap store berubah
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const normalizedHandle = profile.handle.trim().toLowerCase()
+  const handleStatus = !normalizedHandle ? 'Username wajib diisi'
+    : normalizedHandle === creator.handle ? ''
+    : !/^[a-z0-9_]{3,30}$/.test(normalizedHandle) ? 'Username harus 3-30 karakter: huruf kecil, angka, atau _.'
+      : !uploadEnabled ? 'Tersedia dalam mode demo'
+        : handleCheck.handle === normalizedHandle ? handleCheck.message : 'Memeriksa username…'
+
+  useEffect(() => {
+    const handle = profile.handle.trim().toLowerCase()
+    if (!handle || handle === creator.handle || !/^[a-z0-9_]{3,30}$/.test(handle) || !uploadEnabled) return
+    let active = true
+    const timer = setTimeout(() => api.handleAvailable(handle)
+      .then(({ data }) => { if (active) setHandleCheck({ handle, message: data.available ? 'Username tersedia' : 'Username sudah dipakai' }) })
+      .catch((err) => { if (active) setHandleCheck({ handle, message: err.message || 'Gagal memeriksa username' }) }), 350)
+    return () => { active = false; clearTimeout(timer) }
+  }, [profile.handle, creator.handle, uploadEnabled])
 
   // Hitung skala agar preview selebar device asli tetap muat di kolom.
   useEffect(() => {
@@ -192,21 +213,28 @@ export default function CreatorAppearance() {
   const previewSettings = { ...settings, ...draft }
 
   const save = async () => {
+    if (handleStatus && !['Username tersedia', 'Tersedia dalam mode demo'].includes(handleStatus)) {
+      setSaveError(handleStatus)
+      return
+    }
     setSaving(true)
+    setSaveError('')
     try {
+      await updateProfile({
+        displayName: profile.displayName,
+        bio: profile.bio,
+        handle: profile.handle.trim().toLowerCase(),
+      })
       await updateGoal({
         title: goalDraft.title,
         target_amount: goalDraft.target,
         description: goalDraft.description,
       })
       await updateSettings(draft)
-      await updateProfile({
-        displayName: profile.displayName,
-        bio: profile.bio,
-        avatarUrl: creator.avatarUrl,
-      })
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
+    } catch (err) {
+      setSaveError(err.message || 'Gagal menyimpan perubahan')
     } finally {
       setSaving(false)
     }
@@ -214,7 +242,7 @@ export default function CreatorAppearance() {
 
   const reset = () => {
     setDraft(INITIAL_FORM)
-    setProfile({ displayName: creator.displayName ?? '', bio: creator.bio ?? '' })
+    setProfile({ displayName: creator.displayName ?? '', bio: creator.bio ?? '', handle: creator.handle ?? '' })
     setGoalDraft({
       title: creator.goal?.title ?? '',
       target: creator.goal?.target ?? 0,
@@ -246,7 +274,9 @@ export default function CreatorAppearance() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+      {saveError && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{saveError}</p>}
+
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
         {/* ============ KIRI: pengaturan ============ */}
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
@@ -270,7 +300,7 @@ export default function CreatorAppearance() {
               kind="cover"
               value={draft.pageCoverUrl}
               onChange={(url) => set({ pageCoverUrl: url })}
-              apiEnabled={apiEnabled}
+              apiEnabled={uploadEnabled}
               label="Unggah gambar sampul"
             />
 
@@ -320,7 +350,7 @@ export default function CreatorAppearance() {
                 kind="avatar"
                 value={creator.avatarUrl ?? ''}
                 onChange={(url) => updateProfile({ avatarUrl: url })}
-                apiEnabled={apiEnabled}
+                apiEnabled={uploadEnabled}
                 label="Pilih foto profil"
                 className="w-28 shrink-0"
               />
@@ -331,7 +361,7 @@ export default function CreatorAppearance() {
                   diunggah.
                 </p>
                 <CameraCapture
-                  apiEnabled={apiEnabled}
+                  apiEnabled={uploadEnabled}
                   onDone={(url) => updateProfile({ avatarUrl: url })}
                 />
               </div>
@@ -346,6 +376,16 @@ export default function CreatorAppearance() {
             onToggle={() => toggle('profile')}
           >
             <div className="space-y-3">
+              <div>
+                <label className="label" htmlFor="creator-handle">Username</label>
+                <div className="flex items-center rounded-xl border border-slate-200 bg-white pl-3">
+                  <span className="text-sm text-slate-400">@</span>
+                  <input id="creator-handle" className="input !border-0 !py-2 !text-[12.5px]" value={profile.handle}
+                    onChange={(e) => setProfile((p) => ({ ...p, handle: e.target.value.toLowerCase().slice(0, 30) }))}
+                    autoComplete="off" />
+                </div>
+                <p aria-live="polite" className="mt-1 text-[11px] text-slate-500">{handleStatus || 'Username dipakai pada URL halaman dan overlay.'}</p>
+              </div>
               <div>
                 <label className="label">Nama Profil</label>
                 <input
@@ -426,7 +466,7 @@ export default function CreatorAppearance() {
                       kind="item"
                       value={draft.pageCustomItemImage}
                       onChange={(url) => set({ pageCustomItemImage: url })}
-                      apiEnabled={apiEnabled}
+                      apiEnabled={uploadEnabled}
                       label="Unggah gambar barang"
                     />
                   </div>
@@ -659,13 +699,13 @@ export default function CreatorAppearance() {
         </div>
 
         {/* ============ KANAN: preview ============ */}
-        <div className="lg:sticky lg:top-20 lg:self-start">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-soft">
+        <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
+          <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-soft">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
               <p className="flex items-center gap-2 text-[13px] font-bold text-slate-900">
                 <Eye className="h-4 w-4 text-jago-600" /> Preview halaman publik
               </p>
-              <div className="flex gap-1 rounded-full bg-slate-100 p-1">
+              <div className="flex max-w-full flex-wrap gap-1 rounded-full bg-slate-100 p-1">
                 {DEVICES.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
@@ -682,8 +722,8 @@ export default function CreatorAppearance() {
               </div>
             </div>
 
-            <div className="flex justify-center bg-slate-100/70 p-4 sm:p-6">
-              <div ref={stageRef} className="flex w-full justify-center overflow-hidden">
+            <div className="flex min-w-0 justify-center overflow-hidden bg-slate-100/70 p-2 sm:p-6">
+              <div ref={stageRef} className="flex min-w-0 w-full max-w-full justify-center overflow-hidden">
                 <div
                   style={{ width: active.width, zoom: scale }}
                   className={`shrink-0 overflow-hidden bg-white shadow-lift ${

@@ -119,7 +119,12 @@ async function request(path, { method = 'GET', body, auth = true, retry = true, 
  */
 async function upload(path, formData, { retry = true } = {}) {
   const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
-  const res = await fetch(`${BASE}${path}`, { method: 'POST', headers, body: formData })
+  let res
+  try {
+    res = await fetch(`${BASE}${path}`, { method: 'POST', headers, body: formData })
+  } catch {
+    throw new ApiError('NETWORK_ERROR', 'Backend unggahan tidak dapat dihubungi', 0)
+  }
 
   if (res.status === 401 && retry) {
     try {
@@ -132,10 +137,14 @@ async function upload(path, formData, { retry = true } = {}) {
   }
 
   const text = await res.text()
-  const payload = text ? JSON.parse(text) : null
+  let payload = null
+  try { payload = text ? JSON.parse(text) : null } catch { /* proxy may return HTML */ }
   if (!res.ok) {
     const err = payload?.error || {}
-    throw new ApiError(err.code || 'REQUEST_FAILED', err.message, res.status)
+    const message = err.message || (res.status === 404
+      ? 'Endpoint unggahan belum tersedia. Jalankan ulang backend terbaru.'
+      : res.status === 403 ? 'Sesi tidak diizinkan mengunggah. Masuk kembali.' : 'Gagal mengunggah media.')
+    throw new ApiError(err.code || 'UPLOAD_FAILED', message, res.status)
   }
   return payload
 }
@@ -249,4 +258,11 @@ export const api = {
     fd.append('kind', kind)
     return upload('/uploads/image', fd)
   },
+  uploadMedia: (file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return upload('/uploads/media', fd)
+  },
+  handleAvailable: (handle) => request(`/creators/handle-available/${encodeURIComponent(handle)}`),
+  publicOverlaySettings: (handle) => request(`/public/${encodeURIComponent(handle)}/overlay-settings`, { auth: false }),
 }

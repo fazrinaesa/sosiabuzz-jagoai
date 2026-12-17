@@ -15,6 +15,10 @@ SessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=
 # Sengaja sederhana (bukan Alembic) karena prototipe ini memakai SQLite.
 _ADDED_COLUMNS = {
     "creator_settings": {
+        "overlay_animation": "VARCHAR(20) DEFAULT 'slide'",
+        "overlay_sound": "VARCHAR(20) DEFAULT 'bell'",
+        "overlay_background_color": "VARCHAR(20) DEFAULT '#14213d'",
+        "overlay_background_url": "TEXT",
         "page_cover_url": "TEXT",
         "page_cover_color": "VARCHAR(20) DEFAULT '#2f5bb7'",
         "page_support_button_text": "VARCHAR(50) DEFAULT 'Dukung sekarang'",

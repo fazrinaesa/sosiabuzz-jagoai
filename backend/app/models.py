@@ -79,6 +79,10 @@ class CreatorSettings(Base, TimestampMixin):
     tts_min_amount: Mapped[int] = mapped_column(Integer, default=0)
     gif_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     overlay_theme: Mapped[str] = mapped_column(String(30), default="neon")
+    overlay_animation: Mapped[str] = mapped_column(String(20), default="slide")
+    overlay_sound: Mapped[str] = mapped_column(String(20), default="bell")
+    overlay_background_color: Mapped[str] = mapped_column(String(20), default="#14213d")
+    overlay_background_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     profanity_filter: Mapped[bool] = mapped_column(Boolean, default=True)
     banned_words: Mapped[str | None] = mapped_column(Text, nullable=True)  # dipisah koma
 

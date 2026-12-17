@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Upload, X, AlertCircle, Loader2 } from 'lucide-react'
 import { api } from '../lib/api'
 
@@ -7,39 +7,25 @@ import { api } from '../lib/api'
  * ulang di backend (backend/app/api/uploads.py). Validasi di klien hanya
  * untuk umpan balik cepat; server tetap sumber kebenaran.
  */
-export const IMAGE_RULES = {
+const IMAGE_RULES = {
   cover: {
-    minW: 1000,
-    minH: 285,
-    ratio: 14 / 4,
-    ratioTolerance: 0.25,
     hint: [
       'Gambar ditampilkan di bagian atas halaman Anda',
       'Hanya format: JPG, JPEG, PNG',
-      'Ukuran file maksimum: 1MB',
-      'Lebar gambar minimum: 1000px',
-      'Tinggi gambar minimum: 285px',
-      'Rasio gambar yang disarankan: 14 : 4 (lebar : tinggi)',
+      'Atur zoom dan posisi setelah memilih gambar.',
     ],
   },
   avatar: {
-    minW: 320,
-    minH: 320,
-    ratio: null,
-    ratioTolerance: null,
-    hint: ['Hanya format: JPG, JPEG, PNG', 'Tinggi & lebar gambar minimum: 320px'],
+    hint: ['Hanya format: JPG, JPEG, PNG', 'Atur zoom dan posisi setelah memilih gambar.'],
   },
   item: {
-    minW: 100,
-    minH: 100,
-    ratio: null,
-    ratioTolerance: null,
-    hint: ['Hanya format: JPG, JPEG, PNG', 'Tinggi & lebar gambar minimum: 100px'],
+    hint: ['Hanya format: JPG, JPEG, PNG', 'Atur zoom dan posisi setelah memilih gambar.'],
   },
+  overlay: { hint: ['Hanya format: JPG, JPEG, PNG', 'Atur zoom dan posisi setelah memilih gambar.'] },
 }
 
-const MAX_BYTES = 1024 * 1024
 const ALLOWED = ['image/jpeg', 'image/png']
+const OUTPUT_SIZES = { cover: [1400, 400], avatar: [512, 512], item: [800, 800], overlay: [1400, 800] }
 
 /** Baca dimensi gambar di browser tanpa mengunggah. */
 function readDimensions(file) {
@@ -59,27 +45,43 @@ function readDimensions(file) {
 }
 
 /** Validasi klien. Mengembalikan pesan error atau null. */
-export async function validateImage(file, kind) {
-  const rule = IMAGE_RULES[kind]
+async function validateImage(file, kind) {
+  if (!IMAGE_RULES[kind]) return 'Jenis gambar tidak dikenal'
   if (!ALLOWED.includes(file.type)) return 'Hanya format: JPG, JPEG, PNG'
-  if (file.size > MAX_BYTES) return 'Ukuran file maksimum 1MB'
-
-  let dim
   try {
-    dim = await readDimensions(file)
+    await readDimensions(file)
   } catch (err) {
     return err.message
   }
-  if (dim.w < rule.minW || dim.h < rule.minH) {
-    return `Ukuran gambar minimum: ${rule.minW}x${rule.minH}px (gambar ini ${dim.w}x${dim.h}px)`
-  }
-  if (rule.ratio) {
-    const actual = dim.w / dim.h
-    if (Math.abs(actual - rule.ratio) > rule.ratio * rule.ratioTolerance) {
-      return `Rasio gambar yang disarankan 14 : 4 (lebar : tinggi). Gambar ini ${dim.w}x${dim.h}px.`
-    }
-  }
   return null
+}
+
+function renderCrop(image, kind, zoom, x, y, canvas) {
+  const [width, height] = OUTPUT_SIZES[kind]
+  canvas.width = width
+  canvas.height = height
+  const fit = Math.max(width / image.naturalWidth, height / image.naturalHeight) * zoom
+  const drawnWidth = image.naturalWidth * fit
+  const drawnHeight = image.naturalHeight * fit
+  canvas.getContext('2d').drawImage(
+    image,
+    (width - drawnWidth) * x / 100,
+    (height - drawnHeight) * y / 100,
+    drawnWidth,
+    drawnHeight,
+  )
+}
+
+function croppedFile(image, kind, zoom, x, y) {
+  const canvas = document.createElement('canvas')
+  renderCrop(image, kind, zoom, x, y, canvas)
+  return new Promise((resolve, reject) => canvas.toBlob(
+    (blob) => blob
+      ? resolve(new File([blob], `${kind}.jpg`, { type: 'image/jpeg' }))
+      : reject(new Error('Gagal menyiapkan gambar')),
+    'image/jpeg',
+    0.88,
+  ))
 }
 
 /**
@@ -99,7 +101,16 @@ export default function ImageUpload({
   const inputRef = useRef(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(null)
+  const [zoom, setZoom] = useState(1)
+  const [position, setPosition] = useState({ x: 50, y: 50 })
+  const canvasRef = useRef(null)
   const rule = IMAGE_RULES[kind]
+
+  useEffect(() => {
+    if (pending && canvasRef.current) renderCrop(pending.image, kind, zoom, position.x, position.y, canvasRef.current)
+  }, [pending, kind, zoom, position])
+  useEffect(() => () => { if (pending?.url) URL.revokeObjectURL(pending.url) }, [pending])
 
   const pick = () => inputRef.current?.click()
 
@@ -112,17 +123,39 @@ export default function ImageUpload({
       return
     }
 
+    const url = URL.createObjectURL(file)
+    const image = new Image()
+    image.onload = () => {
+      setPending({ image, url })
+      setZoom(1)
+      setPosition({ x: 50, y: 50 })
+    }
+    image.onerror = () => {
+      URL.revokeObjectURL(url)
+      setError('File gambar tidak dapat dibaca')
+    }
+    image.src = url
+  }
+
+  const saveCrop = async () => {
     setBusy(true)
+    setError('')
     try {
+      const file = await croppedFile(pending.image, kind, zoom, position.x, position.y)
       if (apiEnabled) {
         const { data } = await api.uploadImage(file, kind)
-        onChange(data.url)
+        await onChange(data.url)
       } else {
         // Mode demo: simpan sebagai data URL (tanpa server).
         const reader = new FileReader()
-        reader.onload = () => onChange(reader.result)
-        reader.readAsDataURL(file)
+        const dataUrl = await new Promise((resolve, reject) => {
+          reader.onload = () => resolve(reader.result)
+          reader.onerror = () => reject(new Error('Gagal membaca gambar'))
+          reader.readAsDataURL(file)
+        })
+        await onChange(dataUrl)
       }
+      setPending(null)
     } catch (err) {
       setError(err.message || 'Gagal mengunggah gambar')
     } finally {
@@ -137,7 +170,7 @@ export default function ImageUpload({
           <img
             src={value}
             alt="Pratinjau"
-            className={`w-full object-cover ${kind === 'avatar' ? 'aspect-square' : 'aspect-video'}`}
+            className={`w-full object-cover ${kind === 'cover' ? 'aspect-[14/4]' : kind === 'overlay' ? 'aspect-video' : 'aspect-square'}`}
           />
           <div className="absolute right-2 top-2 flex gap-1.5">
             <button
@@ -202,6 +235,29 @@ export default function ImageUpload({
           </li>
         ))}
       </ul>
+
+      {pending && (
+        <div role="dialog" aria-modal="true" aria-label="Atur gambar" className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/70 p-4">
+          <div className="w-full max-w-xl rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
+            <h3 className="text-base font-bold text-slate-900">Atur gambar</h3>
+            <p className="mb-4 text-xs text-slate-500">Sesuaikan zoom dan posisi sebelum menyimpan.</p>
+            <canvas ref={canvasRef} aria-label="Pratinjau potongan gambar" className="max-h-[45vh] w-full rounded-xl bg-slate-100 object-contain" />
+            {[
+              ['Zoom', zoom, (v) => setZoom(v), 1, 3, 0.05],
+              ['Geser horizontal', position.x, (v) => setPosition((p) => ({ ...p, x: v })), 0, 100, 1],
+              ['Geser vertikal', position.y, (v) => setPosition((p) => ({ ...p, y: v })), 0, 100, 1],
+            ].map(([name, current, change, min, max, step]) => (
+              <label key={name} className="mt-3 block text-xs font-semibold text-slate-700">{name}
+                <input type="range" min={min} max={max} step={step} value={current} onChange={(e) => change(Number(e.target.value))} className="mt-1 w-full accent-jago-600" />
+              </label>
+            ))}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" disabled={busy} onClick={() => setPending(null)} className="btn-ghost btn-xs">Batal</button>
+              <button type="button" disabled={busy} onClick={saveCrop} className="btn-primary btn-xs">{busy ? 'Mengunggah…' : 'Simpan gambar'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -219,3 +219,11 @@
 body.overlay-mode {
   background: transparent !important;
 }
+@keyframes alertSlide { from { opacity: 0; transform: translateY(80px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes alertShake { 0% { opacity: 0; transform: scale(.85); } 35% { opacity: 1; transform: translateX(-14px); } 55% { transform: translateX(12px); } 75% { transform: translateX(-6px); } 100% { transform: translateX(0); } }
+@keyframes alertPop { from { opacity: 0; transform: scale(.5); } 70% { opacity: 1; transform: scale(1.08); } to { transform: scale(1); } }
+@keyframes alertFade { from { opacity: 0; } to { opacity: 1; } }
+.alert-slide { animation: alertSlide .55s ease-out both; }
+.alert-shake { animation: alertShake .7s ease-out both; }
+.alert-pop { animation: alertPop .5s ease-out both; }
+.alert-fade { animation: alertFade .6s ease-out both; }

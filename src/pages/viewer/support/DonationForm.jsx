@@ -1,4 +1,5 @@
-import { AlertCircle, Mail, MessageSquare, ShieldCheck, User, Wallet } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { AlertCircle, Mail, MessageSquare, ShieldCheck, User, Wallet, ImagePlus } from 'lucide-react'
 import { rupiah } from '../../../lib/format'
 import { MAX_MESSAGE, MAX_NAME, PRESET_MESSAGES, QUICK_AMOUNTS } from '../../../lib/donationRules'
 
@@ -10,6 +11,20 @@ export function FieldError({ children }) {
       {children}
     </p>
   )
+}
+
+function MediaPreview({ file }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    if (!file) return
+    const next = URL.createObjectURL(file)
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [file])
+  if (!file || !url) return null
+  return file.type.startsWith('video/')
+    ? <video src={url} controls className="mt-3 max-h-48 w-full rounded-xl object-contain" />
+    : <img src={url} alt="Pratinjau media alert" className="mt-3 max-h-48 w-full rounded-xl object-contain" />
 }
 
 /**
@@ -60,6 +75,17 @@ export default function DonationForm({ creator, form, set, errors }) {
           />
         </div>
         <FieldError>{errors.amount}</FieldError>
+      </section>
+
+      <section className="card p-5">
+        <label className="label flex items-center gap-1.5" htmlFor="donor-media"><ImagePlus className="h-4 w-4 text-jago-500" /> Media untuk alert live</label>
+        <p className="mb-2 text-[11.5px] text-slate-500">Opsional. Foto, GIF, atau video akan tampil bersama alert setelah pembayaran berhasil.</p>
+        <input id="donor-media" type="file" accept="image/jpeg,image/png,image/gif,video/mp4,video/webm"
+          className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-jago-50 file:px-3 file:py-2 file:font-bold file:text-jago-700"
+          onChange={(event) => set({ mediaFile: event.target.files?.[0] || null })} />
+        {form.mediaFile && <p className="mt-2 truncate text-xs text-slate-500">{form.mediaFile.name}</p>}
+        <MediaPreview file={form.mediaFile} />
+        <FieldError>{errors.mediaFile}</FieldError>
       </section>
 
       {/* ---- PESAN ---- */}

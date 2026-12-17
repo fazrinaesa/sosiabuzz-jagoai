@@ -21,6 +21,7 @@ import { api } from '../../lib/api'
 import { OVERLAY_THEMES } from '../../lib/mockData'
 import { rupiah } from '../../lib/format'
 import { AlertCard } from '../OverlayPage'
+import ImageUpload from '../../components/ImageUpload'
 import OverlayGuide from './OverlayGuide'
 
 const KIND_ICONS = {
@@ -32,7 +33,8 @@ const KIND_ICONS = {
 }
 
 export default function CreatorOverlay() {
-  const { creator, settings, updateSettings, verify, donations, apiEnabled } = useStore()
+  const { creator, settings, updateSettings, verify, donations, apiEnabled, mode } = useStore()
+  const connected = apiEnabled && mode === 'ready'
   const [copied, setCopied] = useState(null)
   const [tab, setTab] = useState('setup')
   const [tokens, setTokens] = useState(null)
@@ -51,11 +53,11 @@ export default function CreatorOverlay() {
 
   // Ambil token overlay dari backend saat mode API aktif.
   useEffect(() => {
-    if (!apiEnabled) return
+    if (!connected) return
     api.overlayTokens().then(({ data }) => {
       setTokens(Object.fromEntries(data.map((t) => [t.kind, t.token])))
     }).catch(() => {})
-  }, [apiEnabled])
+  }, [connected])
 
   // URL overlay memakai token saat tersedia (mode API).
   const urlWithToken = (kind, url) => {
@@ -152,8 +154,7 @@ export default function CreatorOverlay() {
               <div
                 className="relative grid aspect-video place-items-center p-6"
                 style={{
-                  background:
-                    'radial-gradient(circle at 30% 20%, #1e3a8a 0%, #0f172a 45%, #020617 100%)',
+                  background: 'radial-gradient(circle at 30% 20%, #315594 0%, #14213d 60%, #080e20 100%)',
                 }}
               >
                 <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
@@ -164,7 +165,7 @@ export default function CreatorOverlay() {
                 </div>
 
                 <div className="w-full max-w-full scale-95 md:max-w-[500px] md:scale-[0.9]">
-                  <AlertCard donation={sample} theme={theme} progress={0.45} />
+                  <AlertCard donation={sample} theme={theme} progress={0.45} settings={settings} />
                 </div>
 
                 <p className="absolute bottom-4 text-[11px] font-semibold text-white/55">
@@ -201,7 +202,7 @@ export default function CreatorOverlay() {
                           {fullUrl.replace(window.location.origin, '')}
                         </p>
                       </div>
-                      {apiEnabled && (
+                      {connected && (
                         <button
                           onClick={() => rotateToken(o.id)}
                           disabled={rotating === o.id}
@@ -284,6 +285,33 @@ export default function CreatorOverlay() {
               </div>
 
               <div className="space-y-4 p-5">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="label">Animasi saat muncul
+                    <select className="input mt-1" value={settings.overlayAnimation || 'slide'} onChange={(e) => updateSettings({ overlayAnimation: e.target.value })}>
+                      <option value="slide">Geser naik</option>
+                      <option value="shake">Berguncang</option>
+                      <option value="pop">Membesar</option>
+                      <option value="fade">Memudar</option>
+                    </select>
+                  </label>
+                  <label className="label">Suara notifikasi
+                    <select className="input mt-1" value={settings.overlaySound || 'bell'} onChange={(e) => updateSettings({ overlaySound: e.target.value })}>
+                      <option value="bell">Bell</option>
+                      <option value="chime">Chime</option>
+                      <option value="pop">Pop</option>
+                      <option value="silent">Tanpa suara</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <label className="label">Warna latar alert</label>
+                  <div className="flex items-center gap-2">
+                    <input type="color" value={settings.overlayBackgroundColor || '#14213d'} onChange={(e) => updateSettings({ overlayBackgroundColor: e.target.value })} aria-label="Warna latar alert" className="h-9 w-12 rounded border border-slate-200" />
+                    <span className="text-xs text-slate-500">Latar dibuat sedikit buram agar teks terbaca.</span>
+                  </div>
+                  <label className="label mt-4">Atau gambar latar</label>
+                  <ImageUpload kind="overlay" value={settings.overlayBackgroundUrl || ''} onChange={(url) => updateSettings({ overlayBackgroundUrl: url })} apiEnabled={connected} label="Unggah latar alert" />
+                </div>
                 <div>
                   <label className="label">Tema warna</label>
                   <div className="grid grid-cols-2 gap-2">

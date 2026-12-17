@@ -1,9 +1,9 @@
-"""Unggah gambar (sampul, avatar, gambar barang) dengan validasi ketat.
+"""Unggah gambar halaman dan media pendukung.
 
 Aturan mengikuti SociaBuzz:
 - hanya JPG / JPEG / PNG (dicek dari magic bytes, bukan hanya ekstensi)
-- batas ukuran file (default 1 MB)
-- batas dimensi minimum (per jenis) dan rasio untuk sampul
+- gambar ditata di browser sebelum dikirim, tanpa batas dimensi minimum
+- batas pemrosesan server 20 MB
 - gambar dinormalisasi ke PNG/JPEG lalu disimpan dengan nama acak
 
 File disimpan di `uploads/` dan disajikan lewat StaticFiles di `/uploads`.
@@ -11,7 +11,7 @@ File disimpan di `uploads/` dan disajikan lewat StaticFiles di `/uploads`.
 import io
 import secrets
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from PIL import Image, UnidentifiedImageError
 
 from ..deps import CurrentCreator
@@ -20,16 +20,12 @@ from ..uploads import UPLOAD_DIR, UPLOAD_URL_PREFIX
 
 router = APIRouter(tags=["uploads"])
 
-MAX_BYTES = 1024 * 1024  # 1 MB
+MAX_BYTES = 20 * 1024 * 1024
 ALLOWED_FORMATS = {"JPEG", "PNG"}
 ALLOWED_MIME = {"image/jpeg", "image/png"}
 
-# Aturan per jenis: (min_lebar, min_tinggi, rasio_wajib | None, toleransi_rasio)
-RULES = {
-    "cover": (1000, 285, 14 / 4, 0.25),
-    "avatar": (320, 320, None, None),
-    "item": (100, 100, None, None),
-}
+# Jenis gambar yang dapat disimpan untuk tampilan kreator.
+RULES = {"cover", "avatar", "item", "overlay"}
 
 
 def _fail(message: str) -> None:
@@ -39,29 +35,16 @@ def _fail(message: str) -> None:
 def _validate(kind: str, raw: bytes) -> tuple[bytes, str]:
     """Kembalikan (bytes, ekstensi) atau lempar ValidationError."""
     if len(raw) > MAX_BYTES:
-        _fail("Ukuran file maksimum 1MB")
+        _fail("File terlalu besar untuk diproses")
 
     try:
         img = Image.open(io.BytesIO(raw))
         img.load()  # paksa decode — file rusak akan gagal di sini
-    except (UnidentifiedImageError, OSError):
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         _fail("Hanya format: JPG, JPEG, PNG")
 
     if img.format not in ALLOWED_FORMATS:
         _fail("Hanya format: JPG, JPEG, PNG")
-
-    min_w, min_h, ratio, tol = RULES[kind]
-    w, h = img.size
-    if w < min_w or h < min_h:
-        _fail(f"Ukuran gambar minimum: {min_w}x{min_h}px (gambar ini {w}x{h}px)")
-
-    if ratio is not None:
-        actual = w / h if h else 0
-        if abs(actual - ratio) > ratio * tol:
-            _fail(
-                f"Rasio gambar yang disarankan {14} : {4} (lebar : tinggi). "
-                f"Gambar ini {w}x{h}px (rasio {actual:.2f})."
-            )
 
     # Simpan ulang sebagai PNG/JPEG asli — membuang metadata & mencegah
     # polyglot (file gambar yang juga berisi HTML/JS).
@@ -78,13 +61,14 @@ def _validate(kind: str, raw: bytes) -> tuple[bytes, str]:
 
 @router.post("/uploads/image", response_model=dict)
 async def upload_image(
+    request: Request,
     creator: CurrentCreator,
     file: UploadFile = File(...),
     kind: str = Form("cover"),
 ):
     """Unggah gambar untuk tampilan halaman publik.
 
-    `kind`: cover | avatar | item — menentukan aturan dimensi minimum.
+    `kind`: cover | avatar | item | overlay.
     """
     if kind not in RULES:
         raise ValidationError("kind harus cover, avatar, atau item", code="VALIDATION_ERROR")
@@ -92,7 +76,7 @@ async def upload_image(
     if file.content_type not in ALLOWED_MIME:
         _fail("Hanya format: JPG, JPEG, PNG")
 
-    raw = await file.read()
+    raw = await file.read(MAX_BYTES + 1)
     data, ext = _validate(kind, raw)
 
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -101,8 +85,33 @@ async def upload_image(
 
     return {
         "data": {
-            "url": f"{UPLOAD_URL_PREFIX}/{name}",
+            "url": f"{str(request.base_url).rstrip('/')}{UPLOAD_URL_PREFIX}/{name}",
             "kind": kind,
             "size": len(data),
         }
     }
+
+
+@router.post("/uploads/media", response_model=dict)
+async def upload_donor_media(request: Request, file: UploadFile = File(...)):
+    """Media pendukung untuk alert, tanpa sesi kreator."""
+    raw = await file.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        _fail("Media terlalu besar untuk diproses")
+    mime = file.content_type or ""
+    if mime == "image/jpeg" and raw[:3] == b"\xff\xd8\xff":
+        ext = "jpg"
+    elif mime == "image/png" and raw[:8] == b"\x89PNG\r\n\x1a\n":
+        ext = "png"
+    elif mime == "image/gif" and raw[:6] in (b"GIF87a", b"GIF89a"):
+        ext = "gif"
+    elif mime == "video/mp4" and raw[4:8] == b"ftyp":
+        ext = "mp4"
+    elif mime == "video/webm" and raw[:4] == b"\x1aE\xdf\xa3":
+        ext = "webm"
+    else:
+        _fail("Gunakan JPG, PNG, GIF, MP4, atau WebM")
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"donor-{secrets.token_hex(16)}.{ext}"
+    (UPLOAD_DIR / name).write_bytes(raw)
+    return {"data": {"url": f"{str(request.base_url).rstrip('/')}{UPLOAD_URL_PREFIX}/{name}", "mime": mime}}

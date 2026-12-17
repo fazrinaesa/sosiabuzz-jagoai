@@ -90,7 +90,7 @@ function uniqueCode() {
   return String(Math.floor(Math.random() * 900) + 100)
 }
 
-function makeManualCharge({ orderId, amount, name, email, message, returnUrl }) {
+function makeManualCharge({ orderId, amount, name, email, message, returnUrl, creatorHandle, mediaUrl, mediaType }) {
   const payId = id('man')
   const code = uniqueCode()
   return {
@@ -105,7 +105,8 @@ function makeManualCharge({ orderId, amount, name, email, message, returnUrl }) 
     createdAt: now(),
     // Transfer manual butuh waktu — beri 24 jam, bukan 15 menit.
     expiresAt: now() + 24 * 60 * 60_000,
-    meta: { name, email, message },
+    creatorHandle,
+    meta: { name, email, message, mediaUrl, mediaType },
     checkoutUrl: `http://localhost:${PORT}/pay/${payId}`,
     returnUrl: (returnUrl ?? '').replace('PAYID', payId),
     demo: true,
@@ -118,7 +119,7 @@ function makeManualCharge({ orderId, amount, name, email, message, returnUrl }) 
 
 async function createDonation(req, res) {
   const { data: body } = await readBody(req)
-  const { orderId, amount, name, email, message, creatorHandle, returnUrl, channel } = body ?? {}
+  const { orderId, amount, name, email, message, creatorHandle, returnUrl, channel, mediaUrl, mediaType } = body ?? {}
 
   if (!orderId || typeof orderId !== 'string') {
     return fail(res, 400, 'validation', 'orderId wajib diisi')
@@ -128,6 +129,12 @@ async function createDonation(req, res) {
   }
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     return fail(res, 400, 'validation', 'email tidak valid')
+  }
+  if (mediaUrl && (typeof mediaUrl !== 'string' || mediaUrl.length > 2048 || !/^https?:\/\//.test(mediaUrl))) {
+    return fail(res, 400, 'validation', 'URL media tidak valid')
+  }
+  if (mediaType && !['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'].includes(mediaType)) {
+    return fail(res, 400, 'validation', 'Jenis media tidak valid')
   }
 
   // Idempoten: orderId sama → tagihan sama
@@ -139,7 +146,7 @@ async function createDonation(req, res) {
 
   // Jalur cadangan: transfer manual. Selalu tersedia, tidak bergantung gateway.
   if (channel === 'manual') {
-    const charge = makeManualCharge({ orderId, amount, name, email, message, returnUrl })
+    const charge = makeManualCharge({ orderId, amount, name, email, message, returnUrl, creatorHandle, mediaUrl, mediaType })
     charges.set(charge.payId, charge)
     console.log(`[MANUAL] ${orderId} → ${charge.payId} (kode ${charge.manualCode})`)
     return json(res, 201, publicCharge(charge))
@@ -188,7 +195,8 @@ async function createDonation(req, res) {
       status: data.status ?? 'PENDING',
       createdAt: now(),
       expiresAt: new Date(data.expiresAt ?? now() + 900_000).getTime(),
-      meta: { name, email, message },
+      creatorHandle,
+      meta: { name, email, message, mediaUrl, mediaType },
       checkoutUrl: data.checkoutUrl,
       demo: false,
     }
@@ -206,7 +214,8 @@ async function createDonation(req, res) {
     status: 'PENDING',
     createdAt: now(),
     expiresAt: now() + 15 * 60_000,
-    meta: { name, email, message },
+    creatorHandle,
+    meta: { name, email, message, mediaUrl, mediaType },
     checkoutUrl: `http://localhost:${PORT}/pay/${payId}`,
     returnUrl: (returnUrl ?? '').replace('PAYID', payId),
     demo: true,
@@ -260,7 +269,8 @@ async function refreshFromGateway(c) {
       console.log(`[LIVE] ${c.payId} ${c.status} → ${d.status}`)
       c.status = d.status
     }
-    if (d?.paidAt) c.paidAt = new Date(d.paidAt).getTime()
+    if (d?.paidAt) c.paidAt = new Date(d.paidAt).toISOString()
+    if (c.status === 'PAID' && !c.paidAt) c.paidAt = new Date().toISOString()
   } catch (e) {
     console.warn('[LIVE] cek status gagal:', e.message)
   }
@@ -298,6 +308,19 @@ async function getDonation(res, payId) {
         }
       : {}),
   })
+}
+
+function getOverlayAlerts(res, url) {
+  const handle = url.searchParams.get('handle')
+  const after = Number(url.searchParams.get('after') || 0)
+  if (!handle || !Number.isFinite(after)) return fail(res, 400, 'validation', 'handle dan after wajib valid')
+  const recentAfter = Math.max(after, Date.now() - 5 * 60_000)
+  const events = [...charges.values()]
+    .filter((c) => c.creatorHandle === handle && c.status === 'PAID' && Date.parse(c.paidAt || '') > recentAfter)
+    .sort((a, b) => Date.parse(a.paidAt) - Date.parse(b.paidAt))
+    .map((c) => ({ id: c.payId, name: c.meta.name, amount: c.amount, message: c.meta.message,
+      mediaUrl: c.meta.mediaUrl || null, mediaType: c.meta.mediaType || null, paidAt: c.paidAt }))
+  return json(res, 200, { events, cursor: events.length ? Date.parse(events.at(-1).paidAt) : after })
 }
 
 /* ------------------------------------------------------------------ */
@@ -488,7 +511,8 @@ function submitProof(res, payId) {
 /* ------------------------------------------------------------------ */
 
 const server = createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, `http://localhost:${PORT}`)
+  const url = new URL(req.url, `http://localhost:${PORT}`)
+  const { pathname } = url
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, CORS)
@@ -501,6 +525,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && pathname === '/donations') return await createDonation(req, res)
+    if (req.method === 'GET' && pathname === '/overlay/alerts') return getOverlayAlerts(res, url)
 
     const m = pathname.match(/^\/donations\/([^/]+)(\/pay|\/proof)?$/)
     if (m) {

@@ -1,9 +1,12 @@
 """Profil & pengaturan kreator (PRD F-11), plus halaman publik (F-03)."""
+import re
+
 from fastapi import APIRouter
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from ..deps import CurrentCreator, SessionDep
-from ..errors import NotFoundError, ValidationError
+from ..errors import ConflictError, NotFoundError, ValidationError
 from ..models import Creator, CreatorSettings, Donation, Goal
 from ..schemas import (
     CreatorMe,
@@ -17,6 +20,17 @@ from ..schemas import (
 from ..services.fees import compute_fees
 
 router = APIRouter(tags=["creators"])
+HANDLE_PATTERN = re.compile(r"^[a-z0-9_]{3,30}$")
+RESERVED_HANDLES = {"admin", "api", "kreator", "masuk", "overlay", "uploads", "support", "static"}
+
+
+def _valid_handle(value: str) -> str:
+    if not isinstance(value, str):
+        raise ValidationError("Username tidak valid", code="INVALID_HANDLE")
+    handle = value.strip().lower()
+    if not HANDLE_PATTERN.fullmatch(handle) or handle in RESERVED_HANDLES:
+        raise ValidationError("Username harus 3-30 karakter: huruf kecil, angka, atau _", code="INVALID_HANDLE")
+    return handle
 
 
 def _settings_out(s: CreatorSettings) -> SettingsOut:
@@ -30,6 +44,10 @@ def _settings_out(s: CreatorSettings) -> SettingsOut:
         gateway_fee_borne_by=s.gateway_fee_borne_by,
         alert_duration_seconds=s.alert_duration_seconds,
         overlay_theme=s.overlay_theme,
+        overlay_animation=s.overlay_animation,
+        overlay_sound=s.overlay_sound,
+        overlay_background_color=s.overlay_background_color,
+        overlay_background_url=s.overlay_background_url,
         profanity_filter=s.profanity_filter,
         banned_words=[w for w in (s.banned_words or "").split(",") if w],
         alert_sound_enabled=s.alert_sound_enabled,
@@ -88,11 +106,28 @@ async def get_me(creator: CurrentCreator, session: SessionDep):
 @router.patch("/creators/me", response_model=dict)
 async def update_me(creator: CurrentCreator, session: SessionDep, payload: dict):
     allowed = {"display_name", "bio", "avatar_url"}
+    if "handle" in payload:
+        handle = _valid_handle(payload["handle"])
+        existing = await session.scalar(select(Creator.id).where(Creator.handle == handle, Creator.id != creator.id))
+        if existing:
+            raise ConflictError("Username sudah dipakai", code="HANDLE_TAKEN")
+        creator.handle = handle
     for key, value in payload.items():
         if key in allowed:
             setattr(creator, key, value)
-    await session.commit()
-    return {"data": {"id": creator.id, **{k: getattr(creator, k) for k in allowed}}}
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise ConflictError("Username sudah dipakai", code="HANDLE_TAKEN")
+    return {"data": {"id": creator.id, "handle": creator.handle, **{k: getattr(creator, k) for k in allowed}}}
+
+
+@router.get("/creators/handle-available/{handle}", response_model=dict)
+async def handle_available(handle: str, creator: CurrentCreator, session: SessionDep):
+    normalized = _valid_handle(handle)
+    existing = await session.scalar(select(Creator.id).where(Creator.handle == normalized, Creator.id != creator.id))
+    return {"data": {"handle": normalized, "available": existing is None}}
 
 
 @router.patch("/creators/me/settings", response_model=dict)
@@ -103,6 +138,13 @@ async def update_settings(creator: CurrentCreator, session: SessionDep, payload:
         value = getattr(payload, key)
         if value is not None and value not in ("creator", "supporter"):
             raise ValidationError(f"{key} harus creator atau supporter", code="VALIDATION_ERROR")
+
+    if payload.overlay_animation is not None and payload.overlay_animation not in {"slide", "shake", "pop", "fade"}:
+        raise ValidationError("Animasi overlay tidak dikenal", code="VALIDATION_ERROR")
+    if payload.overlay_sound is not None and payload.overlay_sound not in {"bell", "chime", "pop", "silent"}:
+        raise ValidationError("Suara overlay tidak dikenal", code="VALIDATION_ERROR")
+    if payload.overlay_background_color is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", payload.overlay_background_color):
+        raise ValidationError("Warna latar tidak valid", code="VALIDATION_ERROR")
 
     data = payload.model_dump(exclude_unset=True)
     banned = data.pop("banned_words", None)
@@ -119,6 +161,25 @@ async def update_settings(creator: CurrentCreator, session: SessionDep, payload:
 
 
 # ------------------------------------------------------------------ publik
+@router.get("/public/{handle}/overlay-settings", response_model=dict)
+async def public_overlay_settings(handle: str, session: SessionDep):
+    creator = await session.scalar(select(Creator).where(Creator.handle == handle, Creator.deleted_at.is_(None)))
+    if creator is None:
+        raise NotFoundError("Kreator tidak ditemukan", code="CREATOR_NOT_FOUND")
+    s = await _get_settings(session, creator.id)
+    return {"data": {
+        "overlay_theme": s.overlay_theme,
+        "overlay_animation": s.overlay_animation,
+        "overlay_sound": s.overlay_sound,
+        "overlay_background_color": s.overlay_background_color,
+        "overlay_background_url": s.overlay_background_url,
+        "alert_duration_seconds": s.alert_duration_seconds,
+        "alert_sound_enabled": s.alert_sound_enabled,
+        "profanity_filter": s.profanity_filter,
+        "banned_words": [w for w in (s.banned_words or "").split(",") if w],
+    }}
+
+
 @router.get("/public/{handle}", response_model=dict)
 async def public_page(handle: str, session: SessionDep):
     creator = await session.scalar(

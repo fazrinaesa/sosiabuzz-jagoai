@@ -74,6 +74,10 @@ class SettingsOut(BaseModel):
     gateway_fee_borne_by: str
     alert_duration_seconds: int
     overlay_theme: str
+    overlay_animation: str = "slide"
+    overlay_sound: str = "bell"
+    overlay_background_color: str = "#14213d"
+    overlay_background_url: str | None = None
     profanity_filter: bool
     banned_words: list[str] = []
     alert_sound_enabled: bool = True
@@ -111,6 +115,10 @@ class SettingsUpdate(BaseModel):
     gateway_fee_borne_by: str | None = None
     alert_duration_seconds: int | None = Field(default=None, ge=3, le=30)
     overlay_theme: str | None = None
+    overlay_animation: str | None = None
+    overlay_sound: str | None = None
+    overlay_background_color: str | None = None
+    overlay_background_url: str | None = None
     profanity_filter: bool | None = None
     banned_words: list[str] | None = None
     alert_sound_enabled: bool | None = None

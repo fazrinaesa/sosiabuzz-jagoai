@@ -9,6 +9,7 @@ import DonationForm from './DonationForm'
 import SummaryCard from './SummaryCard'
 import StickySubmitBar from './StickySubmitBar'
 import ManualTransferCard from './ManualTransferCard'
+import { api } from '../../../lib/api'
 
 const INITIAL = {
   amount: 10_000,
@@ -19,13 +20,14 @@ const INITIAL = {
   hideEmail: false,
   agreed: false,
   isAdult: false,
+  mediaFile: null,
 }
 
 export default function SupportPage() {
   const { handle } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const { creator } = useStore()
+  const { creator, apiEnabled } = useStore()
 
   const creatorHandle = handle || creator.handle
   const presetAmount = Number(params.get('amount')) || 0
@@ -85,6 +87,12 @@ export default function SupportPage() {
 
     setSubmitting(true)
     try {
+      if (form.mediaFile) {
+        if (!apiEnabled) throw new Error('Unggah media membutuhkan backend API.')
+        const { data } = await api.uploadMedia(form.mediaFile)
+        payload.mediaUrl = data.url
+        payload.mediaType = data.mime
+      }
       const charge = await createCharge(payload)
 
       // Ringkasan untuk halaman hasil.
@@ -125,7 +133,7 @@ export default function SupportPage() {
       }
 
       setSubmitError(
-        err instanceof PaymentError ? err.message : 'Terjadi kesalahan tak terduga. Coba lagi.',
+        err.message || 'Terjadi kesalahan tak terduga. Coba lagi.',
       )
     }
   }

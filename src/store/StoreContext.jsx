@@ -57,6 +57,10 @@ const initialState = {
     profanityFilter: true,
     bannedWords: DEFAULT_BANNED_WORDS,
     overlayTheme: 'neon',
+    overlayAnimation: 'slide',
+    overlaySound: 'bell',
+    overlayBackgroundColor: '#14213d',
+    overlayBackgroundUrl: '',
     acceptMessage: true,
     requireName: true,
     serviceFeeBorneBy: 'creator', // creator | supporter
@@ -519,14 +523,16 @@ export function StoreProvider({ children }) {
 
       // Profil kreator (nama + bio). Mode demo cukup di state lokal.
       updateProfile: async (payload) => {
-        dispatch({ type: 'updateCreator', payload })
         if (live) {
           await api.updateMe({
             display_name: payload.displayName,
             bio: payload.bio,
             avatar_url: payload.avatarUrl,
+            handle: payload.handle,
           })
           await refresh()
+        } else {
+          dispatch({ type: 'updateCreator', payload })
         }
       },
 
