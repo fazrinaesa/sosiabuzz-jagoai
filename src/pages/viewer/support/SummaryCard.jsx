@@ -3,20 +3,42 @@ import { rupiah } from '../../../lib/format'
 import { isDemoMode } from '../../../services/payments'
 
 /** Ringkasan nominal + tombol submit + catatan keamanan. */
-export default function SummaryCard({ amount, submitting, submitError }) {
+export default function SummaryCard({ amount, item, qty, submitting, submitError }) {
   return (
     <div className="card p-5">
-      <div className="flex items-center justify-between text-[13px]">
-        <span className="text-slate-500">Nominal dukungan</span>
-        <span className="font-extrabold text-slate-900">{rupiah(amount || 0)}</span>
-      </div>
-      <div className="mt-1.5 flex items-center justify-between text-[12px]">
-        <span className="text-slate-500">Biaya tambahan untuk kamu</span>
-        <span className="font-semibold text-emerald-600">Rp0</span>
+      <dl className="space-y-2 text-[12.5px]">
+        {item ? (
+          <div className="flex items-center justify-between">
+            <dt className="text-slate-500">
+              {item.name} × {qty}
+            </dt>
+            <dd className="font-bold tabular-nums text-slate-900">
+              {rupiah(item.unitPrice * qty)}
+            </dd>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between">
+            <dt className="text-slate-500">Nominal dukungan</dt>
+            <dd className="font-bold tabular-nums text-slate-900">{rupiah(amount || 0)}</dd>
+          </div>
+        )}
+        <div className="flex items-center justify-between">
+          <dt className="text-slate-500">Biaya tambahan</dt>
+          <dd className="font-bold text-emerald-600">Gratis</dd>
+        </div>
+      </dl>
+
+      <div className="my-4 border-t border-dashed border-slate-200" />
+
+      <div className="flex items-baseline justify-between">
+        <span className="text-[12.5px] font-bold text-slate-600">Total bayar</span>
+        <span className="text-[24px] font-extrabold leading-none tracking-tight text-slate-900 tabular-nums">
+          {rupiah(amount || 0)}
+        </span>
       </div>
 
       {submitError && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5">
+        <div className="mt-3.5 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           <p className="text-[11.5px] leading-relaxed text-rose-700">{submitError}</p>
         </div>
@@ -39,7 +61,7 @@ export default function SummaryCard({ amount, submitting, submitError }) {
         )}
       </button>
 
-      <p className="mt-2.5 hidden items-center justify-center gap-1.5 text-[11px] text-slate-500 sm:flex">
+      <p className="mt-3 hidden items-center justify-center gap-1.5 text-[11px] text-slate-500 sm:flex">
         <Lock className="h-3 w-3" /> Pembayaran diproses aman oleh JagoAI Pay
       </p>
 

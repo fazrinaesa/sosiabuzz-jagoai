@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, Lock } from 'lucide-react'
+import { BadgeCheck, ChevronLeft, Lock } from 'lucide-react'
 import { useStore } from '../../../store/StoreContext'
-import { validateDonation } from '../../../lib/donationRules'
+import { validateDonation, COFFEE_ITEM } from '../../../lib/donationRules'
 import { createCharge, createManualCharge, submitTransferProof, PaymentError } from '../../../services/payments'
 import Avatar from '../../../components/Avatar'
 import DonationForm from './DonationForm'
@@ -15,10 +15,13 @@ const INITIAL = {
   name: '',
   email: '',
   message: '',
+  greeting: '',
   anonymous: false,
   hideEmail: false,
   agreed: false,
   isAdult: false,
+  item: null,
+  qty: 1,
 }
 
 export default function SupportPage() {
@@ -31,10 +34,16 @@ export default function SupportPage() {
   const presetAmount = Number(params.get('amount')) || 0
   const presetCoffee = params.get('preset') === 'coffee'
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     ...INITIAL,
-    amount: presetCoffee ? 25_000 : presetAmount || INITIAL.amount,
-  })
+    ...(presetCoffee
+      ? {
+          item: { label: COFFEE_ITEM.label, name: COFFEE_ITEM.name, unitPrice: COFFEE_ITEM.unitPrice },
+          qty: COFFEE_ITEM.qty,
+          amount: COFFEE_ITEM.unitPrice * COFFEE_ITEM.qty,
+        }
+      : { amount: presetAmount || INITIAL.amount }),
+  }))
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(null)
@@ -45,7 +54,9 @@ export default function SupportPage() {
   const set = useCallback((patch) => {
     setForm((f) => ({ ...f, ...patch }))
     setErrors((e) => {
-      const hit = Object.keys(patch).filter((k) => e[k])
+      // Centang Anonim → nama tidak dipakai lagi, error-nya ikut dibuang.
+      const touched = patch.anonymous ? [...Object.keys(patch), 'name'] : Object.keys(patch)
+      const hit = touched.filter((k) => e[k])
       if (!hit.length) return e
       const next = { ...e }
       hit.forEach((k) => delete next[k])
@@ -67,7 +78,9 @@ export default function SupportPage() {
     }
 
     const displayName = form.anonymous ? 'Anonim' : form.name.trim()
-    const finalMessage = form.message.trim() || 'Tanpa pesan'
+    // Pesan kosong dikirim apa adanya — admin yang memutuskan mau menampilkan
+    // apa. Jangan kirim "Tanpa pesan" sebagai pesan sungguhan.
+    const finalMessage = form.message.trim()
     const orderId = `don_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 
     const payload = {
@@ -76,9 +89,11 @@ export default function SupportPage() {
       name: displayName,
       email: form.email.trim(),
       message: finalMessage,
+      greeting: form.greeting.trim(),
       isAnonymous: form.anonymous,
       hideEmail: form.hideEmail,
       creatorHandle,
+      ...(form.item ? { item: { ...form.item, qty: form.qty } } : {}),
       // Backend mengganti PAYID dengan payId asli saat penonton kembali.
       returnUrl: `${window.location.origin}/${creatorHandle}/thank-you?payId=PAYID`,
     }
@@ -141,7 +156,7 @@ export default function SupportPage() {
           payId: manualCharge.payId,
           amount: manualCharge.payableAmount,
           name: form.anonymous ? 'Anonim' : form.name.trim(),
-          message: form.message.trim() || 'Tanpa pesan',
+          message: form.message.trim(),
           manual: true,
         }),
       )
@@ -155,36 +170,60 @@ export default function SupportPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-3">
+    <div className="min-h-screen bg-slate-100/70">
+      {/* Band kreator — gelap, jadi satu-satunya jangkar visual di halaman.
+          Sheet form naik menimpanya, supaya tidak terasa seperti tumpukan
+          kartu putih yang seragam. */}
+      <div className="relative overflow-hidden bg-jago-950">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_0%,theme(colors.jago.600/0.75),transparent_58%),radial-gradient(circle_at_92%_18%,theme(colors.sawer.400/0.28),transparent_46%)]" />
+        <div className="absolute inset-0 opacity-[0.14] [background-image:radial-gradient(circle,#fff_1px,transparent_1px)] [background-size:20px_20px]" />
+
+        <header className="relative mx-auto flex max-w-lg items-center gap-3 px-4 py-3">
           <Link
             to={`/${creatorHandle}/tribe`}
-            className="-ml-1 flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100"
+            className="-ml-1 flex h-11 w-11 items-center justify-center rounded-xl text-white/70 transition hover:bg-white/10 hover:text-white"
             aria-label="Kembali"
           >
             <ChevronLeft className="h-5 w-5" />
           </Link>
-          <p className="text-[13.5px] font-extrabold text-slate-900">Dukung kreator</p>
-          <span className="ml-auto flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+          <p className="text-[13.5px] font-extrabold text-white">Dukung kreator</p>
+          <span className="ml-auto flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white/80">
             <Lock className="h-3 w-3" /> Aman
           </span>
+        </header>
+
+        <div className="relative mx-auto flex max-w-lg items-center gap-3.5 px-4 pb-16 pt-3">
+          <Avatar
+            name={creator.displayName}
+            emoji={creator.avatarEmoji}
+            size="lg"
+            className="ring-2 ring-white/20"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 truncate text-[17px] font-extrabold tracking-tight text-white">
+              {creator.displayName}
+              {creator.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-jago-300" />}
+            </p>
+            <p className="truncate text-[12px] font-semibold text-white/55">@{creatorHandle}</p>
+            {creator.isLive && (
+              <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-white/70">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-rose-500" />
+                </span>
+                <span className="truncate">{creator.liveTitle}</span>
+              </p>
+            )}
+          </div>
         </div>
-      </header>
+      </div>
 
       {/* pb-28 = ruang untuk StickySubmitBar di layar kecil. */}
-      <form onSubmit={submit} className="mx-auto max-w-lg px-4 py-5 pb-28 sm:pb-5" noValidate>
-        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-          <Avatar name={creator.displayName} emoji={creator.avatarEmoji} size="md" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[13.5px] font-extrabold text-slate-900">{creator.displayName}</p>
-            <p className="truncate text-[11.5px] text-slate-500">@{creatorHandle}</p>
-          </div>
-          <span className="chip bg-rose-50 text-rose-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" /> Live
-          </span>
-        </div>
-
+      <form
+        onSubmit={submit}
+        className="relative mx-auto -mt-10 max-w-lg px-4 pb-28 sm:pb-5"
+        noValidate
+      >
         <DonationForm creator={creator} form={form} set={set} errors={errors} />
 
         <div className="mt-4">
@@ -196,7 +235,13 @@ export default function SupportPage() {
               submitting={proofing}
             />
           ) : (
-            <SummaryCard amount={form.amount} submitting={submitting} submitError={submitError} />
+            <SummaryCard
+              amount={form.amount}
+              item={form.item}
+              qty={form.qty}
+              submitting={submitting}
+              submitError={submitError}
+            />
           )}
         </div>
       </form>
