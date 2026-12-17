@@ -12,7 +12,6 @@ import {
 import { rupiah, numberID, timeAgo } from '../lib/format'
 import { QUICK_AMOUNTS } from '../lib/donationRules'
 import Avatar from './Avatar'
-import { PAGE_THEMES, COVER_PRESETS } from '../lib/pageTheme'
 
 /**
  * Preview halaman publik (sisi pemberi donasi).
@@ -30,19 +29,32 @@ export default function PagePreview({
 }) {
   const mobile = device === 'mobile'
   const tablet = device === 'tablet'
-  const theme = PAGE_THEMES[settings.pageThemeColor] ?? PAGE_THEMES.jago
-  const cover = COVER_PRESETS[settings.pageCoverPreset] ?? COVER_PRESETS.jago
+
+  const accent = settings.pageCoverColor || '#2f5bb7'
+  const accentText = { color: accent }
+  const accentBg = { background: accent }
 
   const verified = donations.filter((d) => d.status === 'verified')
   const total = verified.reduce((s, d) => s + d.amount, 0)
   const goal = creator?.goal ?? { title: '', target: 0, current: 0 }
   const goalPct = goal.target ? Math.min((total / goal.target) * 100, 100) : 0
 
+  const supporterCount = new Set(
+    verified.map((d) => (d.isAnonymous ? 'Anonim' : d.name)),
+  ).size
+  const supporterTarget = settings.pageSupporterGoalTarget ?? 0
+  const supporterPct = supporterTarget
+    ? Math.min((supporterCount / supporterTarget) * 100, 100)
+    : 0
+
   const showGoal = settings.pageShowGoal !== false && goal.title
   const showQuick = settings.pageShowQuickAmounts !== false
   const showTrust = settings.pageShowTrustBadges !== false
   const showTop = settings.showTopSupporters !== false
   const showMessages = settings.showMessages !== false
+  const showSupporterGoal = settings.pageSupporterGoal === true
+  const customOn = settings.pageCustomEnabled === true
+  const customPrice = settings.pageCustomItemPrice ?? 0
 
   return (
     <div className={`bg-white ${mobile ? 'text-[13px]' : 'text-[14px]'}`}>
@@ -62,13 +74,22 @@ export default function PagePreview({
         </span>
       </div>
 
-      {/* Cover */}
+      {/* Cover: gambar bila ada, kalau tidak warna solid */}
       <div
-        className={`relative overflow-hidden bg-gradient-to-br ${cover} ${
-          mobile ? 'h-24' : tablet ? 'h-28' : 'h-32'
-        }`}
+        className={`relative overflow-hidden ${mobile ? 'h-24' : tablet ? 'h-28' : 'h-32'}`}
+        style={
+          settings.pageCoverUrl
+            ? {
+                backgroundImage: `url(${settings.pageCoverUrl})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }
+            : { background: accent }
+        }
       >
-        <div className="absolute inset-0 opacity-25 [background-image:radial-gradient(circle_at_20%_30%,#fff_1px,transparent_1px)] [background-size:20px_20px]" />
+        {!settings.pageCoverUrl && (
+          <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_20%_30%,#fff_1px,transparent_1px)] [background-size:20px_20px]" />
+        )}
         {creator?.isLive && (
           <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> Live
@@ -83,6 +104,7 @@ export default function PagePreview({
             <Avatar
               name={creator?.displayName}
               emoji={creator?.avatarEmoji}
+              src={creator?.avatarUrl}
               size={mobile ? 'lg' : 'xl'}
             />
           </div>
@@ -93,16 +115,10 @@ export default function PagePreview({
             }`}
           >
             {creator?.displayName}
-            {creator?.verified && <BadgeCheck className={`h-4 w-4 ${theme.dot}`} />}
+            {creator?.verified && <BadgeCheck className="h-4 w-4" style={accentText} />}
           </h1>
 
           <p className="text-[11px] font-semibold text-slate-400">@{creator?.handle}</p>
-
-          {settings.pageTagline ? (
-            <p className="mt-1.5 max-w-md text-[11.5px] font-semibold text-slate-500">
-              {settings.pageTagline}
-            </p>
-          ) : null}
 
           {creator?.bio ? (
             <p className="mt-2 max-w-md text-[11.5px] leading-relaxed text-slate-600">
@@ -113,14 +129,14 @@ export default function PagePreview({
           <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-[10.5px] font-semibold text-slate-500">
             {settings.showTotalCollected !== false && (
               <span className="flex items-center gap-1">
-                <Heart className={`h-3 w-3 ${theme.dot}`} />
+                <Heart className="h-3 w-3" style={accentText} />
                 <span className="num">{rupiah(total, { compact: true })}</span> terkumpul
               </span>
             )}
             {settings.showSupporterCount !== false && (
               <span className="flex items-center gap-1">
-                <Users className={`h-3 w-3 ${theme.dot}`} />
-                <span className="num">{numberID(verified.length)}</span> dukungan
+                <Users className="h-3 w-3" style={accentText} />
+                <span className="num">{numberID(supporterCount)}</span> pendukung
               </span>
             )}
             {creator?.isLive && (
@@ -134,15 +150,32 @@ export default function PagePreview({
           {/* Tombol CTA */}
           <div className={`mt-4 w-full space-y-2 ${mobile ? 'max-w-full' : 'max-w-xs'}`}>
             <button
-              className={`flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-extrabold text-white shadow-sm ${theme.accent}`}
+              className="flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-extrabold text-white shadow-sm"
+              style={accentBg}
             >
               <Heart className="h-3.5 w-3.5" />
               {settings.pageSupportButtonText || 'Dukung sekarang'}
             </button>
-            <button className="flex w-full items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-[12.5px] font-extrabold text-slate-700">
-              <Coffee className="h-3.5 w-3.5" />
-              {settings.pageTipButtonText || 'Traktir kopi'}
-            </button>
+
+            {customOn && (
+              <button className="flex w-full items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-[12.5px] font-extrabold text-slate-700">
+                {settings.pageCustomItemImage ? (
+                  <img
+                    src={settings.pageCustomItemImage}
+                    alt={settings.pageCustomItemName || 'item'}
+                    className="h-4 w-4 rounded object-cover"
+                  />
+                ) : (
+                  <Coffee className="h-3.5 w-3.5" />
+                )}
+                {settings.pageCustomButtonText || 'Traktir Kopi'}
+                {customPrice > 0 && (
+                  <span className="text-[10.5px] font-semibold text-slate-400">
+                    · {rupiah(customPrice, { compact: true })}/{settings.pageCustomItemName || 'unit'}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Pesan untuk pendukung */}
@@ -155,28 +188,64 @@ export default function PagePreview({
           ) : null}
         </div>
 
-        {/* Target */}
+        {/* Target dukungan */}
         {showGoal && (
-          <div className={`mt-6 rounded-xl border p-4 ${theme.ring} ${theme.soft}`}>
+          <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex items-center justify-between">
               <p className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                <Sparkles className={`h-3 w-3 ${theme.dot}`} /> Target dukungan
+                <Sparkles className="h-3 w-3" style={accentText} /> Target dukungan
               </p>
-              <p className={`num text-[10.5px] font-bold ${theme.accentText}`}>
+              <p className="num text-[10.5px] font-bold" style={accentText}>
                 {Math.round(goalPct)}%
               </p>
             </div>
             <p className="mt-1 text-[12.5px] font-extrabold text-slate-900">{goal.title}</p>
+            {goal.description ? (
+              <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-500">
+                {goal.description}
+              </p>
+            ) : null}
             <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white">
-              <div
-                className={`h-full rounded-full ${theme.accent}`}
-                style={{ width: `${goalPct}%` }}
-              />
+              <div className="h-full rounded-full" style={{ ...accentBg, width: `${goalPct}%` }} />
             </div>
             <div className="mt-1.5 flex justify-between text-[10px] font-semibold">
               <span className="num text-slate-700">{rupiah(total, { compact: true })}</span>
               <span className="num text-slate-400">
                 {goal.target > 0 ? `dari ${rupiah(goal.target, { compact: true })}` : 'terkumpul'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Target jumlah pendukung */}
+        {showSupporterGoal && (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-center justify-between">
+              <p className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                <Users className="h-3 w-3" style={accentText} /> Target pendukung
+              </p>
+              <p className="num text-[10.5px] font-bold" style={accentText}>
+                {Math.round(supporterPct)}%
+              </p>
+            </div>
+            <p className="mt-1 text-[12.5px] font-extrabold text-slate-900">
+              {settings.pageSupporterGoalTitle || 'Target pendukung'}
+            </p>
+            {settings.pageSupporterGoalDesc ? (
+              <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-500">
+                {settings.pageSupporterGoalDesc}
+              </p>
+            ) : null}
+            <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white">
+              <div
+                className="h-full rounded-full"
+                style={{ ...accentBg, width: `${supporterPct}%` }}
+              />
+            </div>
+            <div className="mt-1.5 flex justify-between text-[10px] font-semibold">
+              <span className="num text-slate-700">{numberID(supporterCount)} pendukung</span>
+              <span className="num text-slate-400">
+                {supporterTarget > 0 ? `dari ${numberID(supporterTarget)}` : 'terkumpul'}
               </span>
             </div>
           </div>
@@ -191,7 +260,7 @@ export default function PagePreview({
               { icon: Heart, label: '100% ke kreator', sub: 'Tanpa potongan' },
             ].map(({ icon: Icon, label, sub }) => (
               <div key={label} className="rounded-lg border border-slate-200 p-2 text-center">
-                <Icon className={`mx-auto h-3.5 w-3.5 ${theme.dot}`} />
+                <Icon className="mx-auto h-3.5 w-3.5" style={accentText} />
                 <p className="mt-1 text-[9.5px] font-extrabold text-slate-800">{label}</p>
                 <p className="text-[8.5px] text-slate-400">{sub}</p>
               </div>
@@ -239,7 +308,10 @@ export default function PagePreview({
                   <div className="flex items-center gap-2">
                     <Avatar name={d.name} size="xs" />
                     <p className="truncate text-[10.5px] font-extrabold text-slate-900">{d.name}</p>
-                    <span className={`chip ${theme.soft} ${theme.accentText} !text-[9px]`}>
+                    <span
+                      className="chip !text-[9px]"
+                      style={{ background: `${accent}14`, color: accent }}
+                    >
                       {rupiah(d.amount, { compact: true })}
                     </span>
                     <span className="ml-auto shrink-0 text-[9px] text-slate-400">
@@ -257,16 +329,17 @@ export default function PagePreview({
 
         {/* Nominal cepat */}
         {showQuick && (
-          <div className={`mt-6 rounded-xl border p-4 ${theme.ring} ${theme.soft}`}>
+          <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <h2 className="text-[12px] font-extrabold text-slate-900">Dukung dengan cepat</h2>
             <p className="mt-0.5 text-[10px] text-slate-500">
               Pilih nominal, isi pesan, lalu bayar lewat QRIS.
             </p>
-            <div className={`mt-2.5 grid gap-1.5 ${mobile ? 'grid-cols-3' : 'grid-cols-3'}`}>
+            <div className="mt-2.5 grid grid-cols-3 gap-1.5">
               {QUICK_AMOUNTS.slice(0, 6).map((amt) => (
                 <span
                   key={amt}
-                  className={`rounded-lg border bg-white px-2 py-2 text-center text-[10.5px] font-extrabold ${theme.ring} ${theme.accentText}`}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-center text-[10.5px] font-extrabold"
+                  style={accentText}
                 >
                   {rupiah(amt, { compact: true })}
                 </span>

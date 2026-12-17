@@ -88,15 +88,26 @@ class CreatorSettings(Base, TimestampMixin):
     # show_total_collected / show_supporter_count / show_top_supporters /
     # show_messages di atas — jangan diduplikasi di sini.
     page_cover_url: Mapped[str | None] = mapped_column(Text, nullable=True)
-    page_cover_preset: Mapped[str] = mapped_column(String(30), default="jago")
-    page_theme_color: Mapped[str] = mapped_column(String(20), default="jago")
-    page_tagline: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    page_cover_color: Mapped[str] = mapped_column(String(20), default="#2f5bb7")
     page_support_button_text: Mapped[str] = mapped_column(String(50), default="Dukung sekarang")
-    page_tip_button_text: Mapped[str] = mapped_column(String(50), default="Traktir kopi")
     page_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    page_thankyou_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     page_show_goal: Mapped[bool] = mapped_column(Boolean, default=True)
     page_show_quick_amounts: Mapped[bool] = mapped_column(Boolean, default=True)
     page_show_trust_badges: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    # Tombol custom ("Traktir Kopi") — donasi kelipatan harga per unit.
+    page_custom_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    page_custom_button_text: Mapped[str] = mapped_column(String(50), default="Traktir Kopi")
+    page_custom_item_name: Mapped[str] = mapped_column(String(50), default="Kopi")
+    page_custom_item_image: Mapped[str | None] = mapped_column(Text, nullable=True)
+    page_custom_item_price: Mapped[int] = mapped_column(Integer, default=10_000)
+
+    # Blok "Jumlah Pendukung": target jumlah pendukung + deskripsi.
+    page_supporter_goal: Mapped[bool] = mapped_column(Boolean, default=False)
+    page_supporter_goal_title: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    page_supporter_goal_target: Mapped[int] = mapped_column(Integer, default=0)
+    page_supporter_goal_desc: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

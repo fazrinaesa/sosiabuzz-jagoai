@@ -16,15 +16,22 @@ SessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=
 _ADDED_COLUMNS = {
     "creator_settings": {
         "page_cover_url": "TEXT",
-        "page_cover_preset": "VARCHAR(30) DEFAULT 'jago'",
-        "page_theme_color": "VARCHAR(20) DEFAULT 'jago'",
-        "page_tagline": "VARCHAR(120)",
+        "page_cover_color": "VARCHAR(20) DEFAULT '#2f5bb7'",
         "page_support_button_text": "VARCHAR(50) DEFAULT 'Dukung sekarang'",
-        "page_tip_button_text": "VARCHAR(50) DEFAULT 'Traktir kopi'",
         "page_message": "TEXT",
+        "page_thankyou_message": "TEXT",
         "page_show_goal": "BOOLEAN DEFAULT 1",
         "page_show_quick_amounts": "BOOLEAN DEFAULT 1",
         "page_show_trust_badges": "BOOLEAN DEFAULT 1",
+        "page_custom_enabled": "BOOLEAN DEFAULT 0",
+        "page_custom_button_text": "VARCHAR(50) DEFAULT 'Traktir Kopi'",
+        "page_custom_item_name": "VARCHAR(50) DEFAULT 'Kopi'",
+        "page_custom_item_image": "TEXT",
+        "page_custom_item_price": "INTEGER DEFAULT 10000",
+        "page_supporter_goal": "BOOLEAN DEFAULT 0",
+        "page_supporter_goal_title": "VARCHAR(150)",
+        "page_supporter_goal_target": "INTEGER DEFAULT 0",
+        "page_supporter_goal_desc": "TEXT",
     },
 }
 

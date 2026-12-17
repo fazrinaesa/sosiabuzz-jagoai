@@ -63,15 +63,22 @@ const initialState = {
     emailNotifications: true,
     // --- tampilan halaman publik (dilihat pemberi donasi) ---
     pageCoverUrl: '',
-    pageCoverPreset: 'jago',
-    pageThemeColor: 'jago',
-    pageTagline: '',
+    pageCoverColor: '#2f5bb7',
     pageSupportButtonText: 'Dukung sekarang',
-    pageTipButtonText: 'Traktir kopi',
     pageMessage: '',
+    pageThankyouMessage: '',
     pageShowGoal: true,
     pageShowQuickAmounts: true,
     pageShowTrustBadges: true,
+    pageCustomEnabled: false,
+    pageCustomButtonText: 'Traktir Kopi',
+    pageCustomItemName: 'Kopi',
+    pageCustomItemImage: '',
+    pageCustomItemPrice: 10_000,
+    pageSupporterGoal: false,
+    pageSupporterGoalTitle: '',
+    pageSupporterGoalTarget: 0,
+    pageSupporterGoalDesc: '',
   },
   blockedSupporters: [],
 }
@@ -289,6 +296,7 @@ export function StoreProvider({ children }) {
         // kosong — lebih baik "belum ada target" daripada judul karangan.
         goal: {
           title: activeGoal?.title ?? '',
+          description: activeGoal?.description ?? '',
           target: activeGoal?.target_amount ?? 0,
           current: activeGoal?.current_amount ?? 0,
         },
@@ -516,6 +524,7 @@ export function StoreProvider({ children }) {
           await api.updateMe({
             display_name: payload.displayName,
             bio: payload.bio,
+            avatar_url: payload.avatarUrl,
           })
           await refresh()
         }
@@ -568,7 +577,11 @@ export function StoreProvider({ children }) {
         dispatch({ type: 'updateGoal', payload })
         if (live) {
           const next = { ...state.goal, ...payload }
-          await api.updateGoal({ title: next.title || '', target_amount: next.target ?? 0 })
+          await api.updateGoal({
+            title: next.title || '',
+            target_amount: next.target ?? 0,
+            description: next.description ?? '',
+          })
           await refresh()
         }
       },

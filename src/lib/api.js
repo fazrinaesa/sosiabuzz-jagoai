@@ -113,6 +113,33 @@ async function request(path, { method = 'GET', body, auth = true, retry = true, 
   return payload
 }
 
+/**
+ * Unggah file multipart (gambar). Tidak memakai `request` karena body-nya
+ * FormData — jangan set Content-Type, biarkan browser menambahkan boundary.
+ */
+async function upload(path, formData, { retry = true } = {}) {
+  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
+  const res = await fetch(`${BASE}${path}`, { method: 'POST', headers, body: formData })
+
+  if (res.status === 401 && retry) {
+    try {
+      await refreshSession()
+    } catch {
+      tokens.clear()
+      throw new ApiError('UNAUTHORIZED', 'Sesi berakhir, silakan masuk lagi', 401)
+    }
+    return upload(path, formData, { retry: false })
+  }
+
+  const text = await res.text()
+  const payload = text ? JSON.parse(text) : null
+  if (!res.ok) {
+    const err = payload?.error || {}
+    throw new ApiError(err.code || 'REQUEST_FAILED', err.message, res.status)
+  }
+  return payload
+}
+
 /* ------------------------------------------------------------------ */
 /* Endpoints                                                           */
 /* ------------------------------------------------------------------ */
@@ -214,4 +241,12 @@ export const api = {
   // --- overlay
   overlayTokens: () => request('/overlay-tokens'),
   rotateOverlayToken: (kind) => request(`/overlay-tokens/${kind}/rotate`, { method: 'POST' }),
+
+  // --- unggah gambar (cover | avatar | item)
+  uploadImage: (file, kind = 'cover') => {
+    const fd = new FormData()
+    fd.append('file', file)
+    fd.append('kind', kind)
+    return upload('/uploads/image', fd)
+  },
 }

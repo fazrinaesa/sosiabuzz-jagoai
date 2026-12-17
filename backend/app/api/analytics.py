@@ -92,6 +92,7 @@ async def list_goals(creator: CurrentCreator, session: SessionDep):
         out.append(
             GoalOut(
                 title=g.title,
+                description=g.description,
                 target_amount=g.target_amount,
                 current_amount=collected,
                 percentage=min(pct, 100.0),

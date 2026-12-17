@@ -3,11 +3,23 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
-from .api import analytics, auth, balance, creators, donations, google_auth, supporters, webhooks
+from .api import (
+    analytics,
+    auth,
+    balance,
+    creators,
+    donations,
+    google_auth,
+    supporters,
+    uploads,
+    webhooks,
+)
 from .config import settings
 from .db import init_db
 from .errors import register_error_handlers
+from .uploads import UPLOAD_DIR, UPLOAD_URL_PREFIX
 
 
 @asynccontextmanager
@@ -28,8 +40,23 @@ app.add_middleware(
 
 register_error_handlers(app)
 
-for module in (auth, google_auth, creators, donations, balance, analytics, supporters, webhooks):
+for module in (
+    auth,
+    google_auth,
+    creators,
+    donations,
+    balance,
+    analytics,
+    supporters,
+    uploads,
+    webhooks,
+):
     app.include_router(module.router, prefix=settings.api_prefix)
+
+# Gambar unggahan (sampul, avatar, barang). Dibuat dulu agar StaticFiles
+# tidak gagal saat folder belum ada.
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+app.mount(UPLOAD_URL_PREFIX, StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
 @app.get("/health", tags=["meta"])

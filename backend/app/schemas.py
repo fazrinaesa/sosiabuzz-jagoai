@@ -83,15 +83,22 @@ class SettingsOut(BaseModel):
     email_notifications: bool = True
     # --- tampilan halaman publik ---
     page_cover_url: str | None = None
-    page_cover_preset: str = "jago"
-    page_theme_color: str = "jago"
-    page_tagline: str | None = None
+    page_cover_color: str = "#2f5bb7"
     page_support_button_text: str = "Dukung sekarang"
-    page_tip_button_text: str = "Traktir kopi"
     page_message: str | None = None
+    page_thankyou_message: str | None = None
     page_show_goal: bool = True
     page_show_quick_amounts: bool = True
     page_show_trust_badges: bool = True
+    page_custom_enabled: bool = False
+    page_custom_button_text: str = "Traktir Kopi"
+    page_custom_item_name: str = "Kopi"
+    page_custom_item_image: str | None = None
+    page_custom_item_price: int = 10_000
+    page_supporter_goal: bool = False
+    page_supporter_goal_title: str | None = None
+    page_supporter_goal_target: int = 0
+    page_supporter_goal_desc: str | None = None
 
 
 class SettingsUpdate(BaseModel):
@@ -113,15 +120,22 @@ class SettingsUpdate(BaseModel):
     email_notifications: bool | None = None
     # --- tampilan halaman publik ---
     page_cover_url: str | None = None
-    page_cover_preset: str | None = None
-    page_theme_color: str | None = None
-    page_tagline: str | None = None
+    page_cover_color: str | None = None
     page_support_button_text: str | None = Field(default=None, max_length=50)
-    page_tip_button_text: str | None = Field(default=None, max_length=50)
     page_message: str | None = None
+    page_thankyou_message: str | None = None
     page_show_goal: bool | None = None
     page_show_quick_amounts: bool | None = None
     page_show_trust_badges: bool | None = None
+    page_custom_enabled: bool | None = None
+    page_custom_button_text: str | None = Field(default=None, max_length=50)
+    page_custom_item_name: str | None = Field(default=None, max_length=50)
+    page_custom_item_image: str | None = None
+    page_custom_item_price: int | None = Field(default=None, ge=0, le=10_000_000)
+    page_supporter_goal: bool | None = None
+    page_supporter_goal_title: str | None = Field(default=None, max_length=150)
+    page_supporter_goal_target: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    page_supporter_goal_desc: str | None = None
 
 
 class CreatorMe(BaseModel):
@@ -190,6 +204,7 @@ class DonationOut(BaseModel):
 # ---------------------------------------------------------------- public
 class GoalOut(BaseModel):
     title: str
+    description: str | None = None
     target_amount: int
     current_amount: int
     percentage: float
@@ -222,15 +237,22 @@ class PublicCreator(BaseModel):
     recent_messages: list[MessageBrief] = []
     # --- tampilan halaman publik ---
     cover_url: str | None = None
-    cover_preset: str = "jago"
-    theme_color: str = "jago"
-    tagline: str | None = None
+    cover_color: str = "#2f5bb7"
     support_button_text: str = "Dukung sekarang"
-    tip_button_text: str = "Traktir kopi"
     page_message: str | None = None
+    thankyou_message: str | None = None
     show_goal: bool = True
     show_quick_amounts: bool = True
     show_trust_badges: bool = True
+    custom_enabled: bool = False
+    custom_button_text: str = "Traktir Kopi"
+    custom_item_name: str = "Kopi"
+    custom_item_image: str | None = None
+    custom_item_price: int = 10_000
+    supporter_goal: bool = False
+    supporter_goal_title: str | None = None
+    supporter_goal_target: int = 0
+    supporter_goal_desc: str | None = None
 
 
 # ---------------------------------------------------------------- balance

@@ -64,15 +64,22 @@ export const mapSettings = (s) => ({
   emailNotifications: s.email_notifications,
   // --- tampilan halaman publik ---
   pageCoverUrl: s.page_cover_url ?? '',
-  pageCoverPreset: s.page_cover_preset ?? 'jago',
-  pageThemeColor: s.page_theme_color ?? 'jago',
-  pageTagline: s.page_tagline ?? '',
+  pageCoverColor: s.page_cover_color ?? '#2f5bb7',
   pageSupportButtonText: s.page_support_button_text ?? 'Dukung sekarang',
-  pageTipButtonText: s.page_tip_button_text ?? 'Traktir kopi',
   pageMessage: s.page_message ?? '',
+  pageThankyouMessage: s.page_thankyou_message ?? '',
   pageShowGoal: s.page_show_goal ?? true,
   pageShowQuickAmounts: s.page_show_quick_amounts ?? true,
   pageShowTrustBadges: s.page_show_trust_badges ?? true,
+  pageCustomEnabled: s.page_custom_enabled ?? false,
+  pageCustomButtonText: s.page_custom_button_text ?? 'Traktir Kopi',
+  pageCustomItemName: s.page_custom_item_name ?? 'Kopi',
+  pageCustomItemImage: s.page_custom_item_image ?? '',
+  pageCustomItemPrice: s.page_custom_item_price ?? 10_000,
+  pageSupporterGoal: s.page_supporter_goal ?? false,
+  pageSupporterGoalTitle: s.page_supporter_goal_title ?? '',
+  pageSupporterGoalTarget: s.page_supporter_goal_target ?? 0,
+  pageSupporterGoalDesc: s.page_supporter_goal_desc ?? '',
 })
 
 /** State UI → payload backend. Hanya field yang dikirim. */
@@ -96,15 +103,22 @@ export const toSettingsPayload = (patch) => {
     emailNotifications: 'email_notifications',
     // --- tampilan halaman publik ---
     pageCoverUrl: 'page_cover_url',
-    pageCoverPreset: 'page_cover_preset',
-    pageThemeColor: 'page_theme_color',
-    pageTagline: 'page_tagline',
+    pageCoverColor: 'page_cover_color',
     pageSupportButtonText: 'page_support_button_text',
-    pageTipButtonText: 'page_tip_button_text',
     pageMessage: 'page_message',
+    pageThankyouMessage: 'page_thankyou_message',
     pageShowGoal: 'page_show_goal',
     pageShowQuickAmounts: 'page_show_quick_amounts',
     pageShowTrustBadges: 'page_show_trust_badges',
+    pageCustomEnabled: 'page_custom_enabled',
+    pageCustomButtonText: 'page_custom_button_text',
+    pageCustomItemName: 'page_custom_item_name',
+    pageCustomItemImage: 'page_custom_item_image',
+    pageCustomItemPrice: 'page_custom_item_price',
+    pageSupporterGoal: 'page_supporter_goal',
+    pageSupporterGoalTitle: 'page_supporter_goal_title',
+    pageSupporterGoalTarget: 'page_supporter_goal_target',
+    pageSupporterGoalDesc: 'page_supporter_goal_desc',
   }
   return Object.fromEntries(
     Object.entries(patch)

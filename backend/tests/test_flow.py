@@ -434,33 +434,71 @@ def test_page_appearance_settings_roundtrip(client, creator):
     """Pengaturan tampilan halaman publik (PRD F-17 ala Page Settings)."""
     token, _ = creator
     me = client.get(f"{API}/creators/me", headers=_auth(token)).json()["data"]
-    assert me["settings"]["page_cover_preset"] == "jago"
-    assert me["settings"]["page_theme_color"] == "jago"
+    assert me["settings"]["page_cover_color"] == "#2f5bb7"
+    assert me["settings"]["page_support_button_text"] == "Dukung sekarang"
 
     r = client.patch(
         f"{API}/creators/me/settings",
         json={
-            "page_cover_preset": "sunset",
-            "page_theme_color": "sawer",
-            "page_tagline": "Tagline uji",
+            "page_cover_color": "#e11d48",
             "page_support_button_text": "Dukung aku",
-            "page_tip_button_text": "Traktir es teh",
             "page_message": "Pesan uji",
+            "page_thankyou_message": "Makasih ya!",
             "page_show_goal": False,
         },
         headers=_auth(token),
     )
     data = r.json()["data"]
-    assert data["page_cover_preset"] == "sunset"
-    assert data["page_theme_color"] == "sawer"
-    assert data["page_tagline"] == "Tagline uji"
+    assert data["page_cover_color"] == "#e11d48"
     assert data["page_support_button_text"] == "Dukung aku"
-    assert data["page_tip_button_text"] == "Traktir es teh"
     assert data["page_message"] == "Pesan uji"
+    assert data["page_thankyou_message"] == "Makasih ya!"
     assert data["page_show_goal"] is False
 
     me = client.get(f"{API}/creators/me", headers=_auth(token)).json()["data"]
-    assert me["settings"]["page_cover_preset"] == "sunset"
+    assert me["settings"]["page_cover_color"] == "#e11d48"
+
+
+def test_custom_button_settings_roundtrip(client, creator):
+    """Tombol custom: harga per unit + nama barang + gambar."""
+    token, _ = creator
+    r = client.patch(
+        f"{API}/creators/me/settings",
+        json={
+            "page_custom_enabled": True,
+            "page_custom_button_text": "Traktir Kopi",
+            "page_custom_item_name": "Kopi",
+            "page_custom_item_image": "/uploads/item-abc.png",
+            "page_custom_item_price": 10_000,
+        },
+        headers=_auth(token),
+    )
+    data = r.json()["data"]
+    assert data["page_custom_enabled"] is True
+    assert data["page_custom_button_text"] == "Traktir Kopi"
+    assert data["page_custom_item_name"] == "Kopi"
+    assert data["page_custom_item_image"] == "/uploads/item-abc.png"
+    assert data["page_custom_item_price"] == 10_000
+
+
+def test_supporter_goal_settings_roundtrip(client, creator):
+    """Blok Jumlah Pendukung: toggle + judul + target + deskripsi."""
+    token, _ = creator
+    r = client.patch(
+        f"{API}/creators/me/settings",
+        json={
+            "page_supporter_goal": True,
+            "page_supporter_goal_title": "Cari 100 pendukung",
+            "page_supporter_goal_target": 100,
+            "page_supporter_goal_desc": "Bantu capai target!",
+        },
+        headers=_auth(token),
+    )
+    data = r.json()["data"]
+    assert data["page_supporter_goal"] is True
+    assert data["page_supporter_goal_title"] == "Cari 100 pendukung"
+    assert data["page_supporter_goal_target"] == 100
+    assert data["page_supporter_goal_desc"] == "Bantu capai target!"
 
 
 def test_public_page_exposes_appearance(client, creator):
@@ -469,25 +507,29 @@ def test_public_page_exposes_appearance(client, creator):
     client.patch(
         f"{API}/creators/me/settings",
         json={
-            "page_cover_preset": "mint",
-            "page_theme_color": "emerald",
-            "page_tagline": "Halo dari publik",
+            "page_cover_color": "#0f766e",
             "page_support_button_text": "Sawer aku",
             "page_message": "Terima kasih!",
             "page_show_goal": True,
             "page_show_quick_amounts": False,
+            "page_custom_enabled": True,
+            "page_custom_button_text": "Traktir Kopi",
+            "page_custom_item_name": "Kopi",
+            "page_custom_item_price": 15_000,
         },
         headers=_auth(token),
     )
 
     pub = client.get(f"{API}/public/{handle}").json()["data"]
-    assert pub["cover_preset"] == "mint"
-    assert pub["theme_color"] == "emerald"
-    assert pub["tagline"] == "Halo dari publik"
+    assert pub["cover_color"] == "#0f766e"
     assert pub["support_button_text"] == "Sawer aku"
     assert pub["page_message"] == "Terima kasih!"
     assert pub["show_goal"] is True
     assert pub["show_quick_amounts"] is False
+    assert pub["custom_enabled"] is True
+    assert pub["custom_button_text"] == "Traktir Kopi"
+    assert pub["custom_item_name"] == "Kopi"
+    assert pub["custom_item_price"] == 15_000
 
 
 def test_public_page_hides_goal_when_toggle_off(client, creator):
@@ -501,3 +543,86 @@ def test_public_page_hides_goal_when_toggle_off(client, creator):
     pub = client.get(f"{API}/public/{handle}").json()["data"]
     assert pub["goal"] is None
     assert pub["show_goal"] is False
+
+
+def _png(w: int, h: int, fmt: str = "PNG") -> bytes:
+    """Buat gambar uji di memori."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    buf = BytesIO()
+    Image.new("RGB", (w, h), (47, 91, 183)).save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def test_upload_cover_ok(client, creator):
+    """Sampul 1400x400 (rasio 14:4) lolos."""
+    token, _ = creator
+    files = {"file": ("cover.png", _png(1400, 400), "image/png")}
+    r = client.post(
+        f"{API}/uploads/image",
+        files=files,
+        data={"kind": "cover"},
+        headers=_auth(token),
+    )
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    assert data["url"].startswith("/uploads/cover-")
+    assert data["kind"] == "cover"
+
+
+def test_upload_rejects_wrong_format(client, creator):
+    token, _ = creator
+    files = {"file": ("x.gif", _png(400, 400, "GIF"), "image/gif")}
+    r = client.post(
+        f"{API}/uploads/image",
+        files=files,
+        data={"kind": "avatar"},
+        headers=_auth(token),
+    )
+    assert r.status_code == 422
+
+
+def test_upload_rejects_small_cover(client, creator):
+    """Sampul di bawah 1000x285 ditolak."""
+    token, _ = creator
+    files = {"file": ("small.png", _png(300, 100), "image/png")}
+    r = client.post(
+        f"{API}/uploads/image",
+        files=files,
+        data={"kind": "cover"},
+        headers=_auth(token),
+    )
+    assert r.status_code == 422
+
+
+def test_upload_rejects_bad_ratio_cover(client, creator):
+    """Sampul 1000x1000 lolos dimensi minimum tapi rasionya jauh dari 14:4."""
+    token, _ = creator
+    files = {"file": ("square.png", _png(1000, 1000), "image/png")}
+    r = client.post(
+        f"{API}/uploads/image",
+        files=files,
+        data={"kind": "cover"},
+        headers=_auth(token),
+    )
+    assert r.status_code == 422
+
+
+def test_upload_avatar_ok_and_item_ok(client, creator):
+    token, _ = creator
+    r1 = client.post(
+        f"{API}/uploads/image",
+        files={"file": ("a.jpg", _png(320, 320, "JPEG"), "image/jpeg")},
+        data={"kind": "avatar"},
+        headers=_auth(token),
+    )
+    assert r1.status_code == 200, r1.text
+    r2 = client.post(
+        f"{API}/uploads/image",
+        files={"file": ("i.png", _png(120, 120), "image/png")},
+        data={"kind": "item"},
+        headers=_auth(token),
+    )
+    assert r2.status_code == 200, r2.text
