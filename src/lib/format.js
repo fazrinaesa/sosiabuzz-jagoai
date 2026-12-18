@@ -53,3 +53,37 @@ export const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 
 export const uid = (prefix = 'don') =>
   `${prefix}_${Math.random().toString(36).slice(2, 10)}`
+
+/* ---------------------------------------------------------------- */
+/* Keuangan                                                          */
+/* ---------------------------------------------------------------- */
+
+/** Biaya layanan platform. Nominal dukungan adalah integer rupiah. */
+export const serviceFee = (amount, rate) => Math.round(amount * rate)
+
+/** Yang benar-benar diterima kreator setelah biaya layanan. */
+export const netAmount = (amount, rate) => amount - serviceFee(amount, rate)
+
+export const percent = (part, whole) =>
+  !whole ? 0 : Math.round((part / whole) * 1000) / 10
+
+/* ---------------------------------------------------------------- */
+/* Filter kata                                                       */
+/* ---------------------------------------------------------------- */
+
+/**
+ * Sensor kata terlarang. Normalisasi dipakai agar "Anjing", "a.njing", dan
+ * "anj1ng" tetap tertangkap — kreator tidak bisa mengandalkan pencocokan
+ * persis (PRD F-12).
+ */
+export const maskBannedWords = (text = '', words = []) => {
+  if (!text || !words.length) return text
+  const pattern = words
+    .filter(Boolean)
+    .map((w) => w.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .filter(Boolean)
+    .join('|')
+  if (!pattern) return text
+  return text.replace(new RegExp(`(${pattern})`, 'gi'), (m) => '*'.repeat(m.length))
+}
+

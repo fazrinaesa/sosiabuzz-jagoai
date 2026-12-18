@@ -25,7 +25,8 @@ const ROLES = [
     accent: 'btn-accent',
   },
   {
-    to: () => '/admin',
+    // Saat sudah login, langsung ke console; kalau belum, ke halaman auth.
+    to: () => '/masuk',
     icon: LayoutDashboard,
     tone: 'bg-jago-50 text-jago-600 ring-jago-200',
     badge: 'Sisi kreator',
@@ -139,7 +140,7 @@ export default function StartPage() {
             <>
               <span className="h-1 w-1 rounded-full bg-slate-300" />
               <Link
-                to="/admin/donasi"
+                to="/kreator/donasi"
                 className="flex items-center gap-1.5 font-bold text-amber-700 hover:underline"
               >
                 <ShieldCheck className="h-3.5 w-3.5" /> {pending} perlu verifikasi

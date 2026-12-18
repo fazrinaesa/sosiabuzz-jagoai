@@ -305,7 +305,7 @@ export default function LandingPage() {
               ))}
             </ul>
             <Link
-              to="/admin/overlay"
+              to="/kreator/overlay"
               className="btn-accent mt-6 !rounded-full !px-5 !py-3 !text-[13.5px]"
             >
               <MonitorPlay className="h-4 w-4" /> Atur overlay

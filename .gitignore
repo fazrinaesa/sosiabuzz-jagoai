@@ -12,6 +12,21 @@ dist
 dist-ssr
 *.local
 
+# Word lock/temp files
+~$*
+nul
+
+# PRD generator + riset dokumen (tooling internal, bukan bagian aplikasi)
+scripts/
+__pycache__/
+
+# Backend Python
+backend/.env
+backend/*.db
+backend/.venv/
+.pytest_cache/
+*.pyc
+
 # Environment — jangan pernah commit kunci API
 .env
 .env.*

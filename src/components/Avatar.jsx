@@ -24,7 +24,7 @@ function hashIndex(str, len) {
   return h % len
 }
 
-export default function Avatar({ name = '', size = 'md', emoji, ring = false, className = '' }) {
+export default function Avatar({ name = '', size = 'md', emoji, src, ring = false, className = '' }) {
   const gradient = PALETTE[hashIndex(name || 'x', PALETTE.length)]
 
   return (
@@ -34,7 +34,13 @@ export default function Avatar({ name = '', size = 'md', emoji, ring = false, cl
         ${SIZES[size]} ${ring ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-100' : ''} ${className}`}
       title={name}
     >
-      {emoji ? <span className="leading-none">{emoji}</span> : initials(name)}
+      {src ? (
+        <img src={src} alt={name} className="h-full w-full object-cover" />
+      ) : emoji ? (
+        <span className="leading-none">{emoji}</span>
+      ) : (
+        initials(name)
+      )}
     </div>
   )
 }
