@@ -14,10 +14,13 @@
 import { createServer } from 'node:http'
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
+/** Berkas media donatur disimpan di sini dan disajikan lewat /uploads. */
+const UPLOAD_DIR = join(ROOT, 'uploads')
 const PORT = Number(process.env.MOCK_PORT ?? 4000)
 const JAGOAI_PAY_URL = process.env.JAGOAI_PAY_URL ?? 'https://pay.jagoai.dev'
 const JAGOAI_PAY_KEY = process.env.JAGOAI_PAY_KEY ?? ''
@@ -69,6 +72,117 @@ const readBody = (req) =>
   })
 
 const isExpired = (c) => now() > c.expiresAt
+
+/* ------------------------------------------------------------------ */
+/* Unggah media donatur — foto/GIF/video untuk alert live              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Baca body sebagai Buffer mentah. `readBody` di atas mengasumsikan JSON,
+ * jadi tidak bisa dipakai untuk multipart.
+ */
+const readRaw = (req, limit) =>
+  new Promise((resolve, reject) => {
+    const chunks = []
+    let size = 0
+    req.on('data', (c) => {
+      size += c.length
+      if (size > limit) {
+        req.destroy()
+        reject(new Error('too_large'))
+        return
+      }
+      chunks.push(c)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks)))
+    req.on('error', reject)
+  })
+
+/** Parser multipart/form-data minimal — cukup untuk satu field file. */
+function parseMultipart(buf, contentType) {
+  const m = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType || '')
+  if (!m) return null
+  const boundary = Buffer.from('--' + (m[1] || m[2]).trim())
+  const parts = []
+  let idx = buf.indexOf(boundary)
+
+  while (idx !== -1) {
+    const start = idx + boundary.length
+    const next = buf.indexOf(boundary, start)
+    if (next === -1) break
+
+    let chunk = buf.subarray(start, next)
+    if (chunk[0] === 13 && chunk[1] === 10) chunk = chunk.subarray(2)
+    if (chunk.length >= 2 && chunk[chunk.length - 2] === 13 && chunk[chunk.length - 1] === 10) {
+      chunk = chunk.subarray(0, chunk.length - 2)
+    }
+
+    const sep = chunk.indexOf('\r\n\r\n')
+    if (sep !== -1) {
+      const head = chunk.subarray(0, sep).toString('utf8')
+      const type = /content-type:\s*([^\r\n]+)/i.exec(head)
+      parts.push({
+        name: /name="([^"]+)"/i.exec(head)?.[1],
+        filename: /filename="([^"]*)"/i.exec(head)?.[1],
+        type: type?.[1]?.trim().toLowerCase(),
+        body: chunk.subarray(sep + 4),
+      })
+    }
+    idx = next
+  }
+  return parts
+}
+
+/** Jenis media yang diterima + pemeriksaan magic bytes (bukan ekstensi). */
+const MEDIA_RULES = {
+  'image/jpeg': { ext: 'jpg', ok: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  'image/png': { ext: 'png', ok: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  'image/gif': { ext: 'gif', ok: (b) => ['GIF87a', 'GIF89a'].includes(b.subarray(0, 6).toString('latin1')) },
+  'video/mp4': { ext: 'mp4', ok: (b) => b.subarray(4, 8).toString('latin1') === 'ftyp' },
+  'video/webm': { ext: 'webm', ok: (b) => b.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) },
+}
+const MAX_MEDIA_BYTES = 20 * 1024 * 1024
+
+async function uploadMedia(req, res) {
+  let raw
+  try {
+    raw = await readRaw(req, MAX_MEDIA_BYTES + 4096)
+  } catch (e) {
+    if (e.message === 'too_large') return fail(res, 413, 'too_large', 'Media terlalu besar untuk diproses')
+    throw e
+  }
+
+  const parts = parseMultipart(raw, req.headers['content-type'])
+  const file = parts?.find((p) => p.filename)
+  if (!file || !file.body?.length) return fail(res, 400, 'validation', 'File media wajib diisi')
+
+  const rule = MEDIA_RULES[file.type]
+  if (!rule || !rule.ok(file.body)) {
+    return fail(res, 400, 'validation', 'Gunakan JPG, PNG, GIF, MP4, atau WebM')
+  }
+
+  await mkdir(UPLOAD_DIR, { recursive: true })
+  const name = `donor-${randomBytes(16).toString('hex')}.${rule.ext}`
+  await writeFile(join(UPLOAD_DIR, name), file.body)
+
+  const base = `http://localhost:${PORT}`
+  return json(res, 201, { data: { url: `${base}/uploads/${name}`, mime: file.type } })
+}
+
+async function serveUpload(res, name) {
+  if (!/^[a-z0-9-]+\.(jpg|png|gif|mp4|webm)$/i.test(name)) {
+    return fail(res, 404, 'not_found', 'Berkas tidak ditemukan')
+  }
+  try {
+    const buf = await readFile(join(UPLOAD_DIR, name))
+    const ext = name.split('.').pop().toLowerCase()
+    const type = Object.entries(MEDIA_RULES).find(([, r]) => r.ext === ext)?.[0] ?? 'application/octet-stream'
+    res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': type, 'Content-Length': buf.length })
+    res.end(buf)
+  } catch {
+    fail(res, 404, 'not_found', 'Berkas tidak ditemukan')
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Transfer manual — jalur cadangan                                    */
@@ -596,6 +710,10 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/donations') return await createDonation(req, res)
     if (req.method === 'GET' && pathname === '/overlay/alerts') return getOverlayAlerts(res, url)
+    if (req.method === 'POST' && pathname === '/uploads/media') return await uploadMedia(req, res)
+
+    const up = pathname.match(/^\/uploads\/([^/]+)$/)
+    if (up && req.method === 'GET') return await serveUpload(res, up[1])
 
     const m = pathname.match(/^\/donations\/([^/]+)(\/pay|\/proof)?$/)
     if (m) {

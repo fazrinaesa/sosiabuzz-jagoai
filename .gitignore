@@ -27,6 +27,9 @@ backend/.venv/
 .pytest_cache/
 *.pyc
 
+# Media unggahan donatur (berkas runtime, bukan bagian repo)
+server/uploads/
+
 # Environment — jangan pernah commit kunci API
 .env
 .env.*

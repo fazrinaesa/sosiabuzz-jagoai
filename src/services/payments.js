@@ -144,6 +144,47 @@ export async function createManualCharge(p) {
   return res.json()
 }
 
+/**
+ * Unggah media donatur (foto/GIF/video) untuk alert live.
+ *
+ * Diarahkan ke backend pembayaran Node (VITE_API_BASE_URL), bukan backend
+ * console kreator — halaman donasi tidak butuh sesi login, dan backend Node
+ * yang selalu hidup saat alur donasi dipakai.
+ *
+ * @param {File} file
+ * @returns {Promise<{url:string, mime:string}>}
+ */
+export async function uploadDonorMedia(file) {
+  if (isDemoMode) {
+    // Mode demo: pakai object URL lokal supaya pratinjau tetap jalan.
+    return { url: URL.createObjectURL(file), mime: file.type }
+  }
+
+  const fd = new FormData()
+  fd.append('file', file)
+
+  let res
+  try {
+    // Jangan set Content-Type — browser yang menambahkan boundary multipart.
+    res = await fetch(`${API}/uploads/media`, { method: 'POST', body: fd })
+  } catch {
+    throw new PaymentError('network', FRIENDLY.network)
+  }
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    const message = body?.error?.message
+    throw new PaymentError(
+      body?.error?.code ?? 'validation',
+      message || 'Gagal mengunggah media. Coba lagi.',
+      { retryable: false },
+    )
+  }
+
+  const body = await res.json()
+  return body.data ?? body
+}
+
 /** Penonton mengaku sudah transfer → status jadi REVIEW untuk moderator. */
 export async function submitTransferProof(payId) {
   if (isDemoMode) return { payId, status: STATUS.REVIEW }

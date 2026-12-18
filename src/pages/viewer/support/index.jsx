@@ -3,13 +3,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BadgeCheck, ChevronLeft, Lock } from 'lucide-react'
 import { useStore } from '../../../store/StoreContext'
 import { validateDonation, COFFEE_ITEM } from '../../../lib/donationRules'
-import { createCharge, createManualCharge, submitTransferProof, PaymentError } from '../../../services/payments'
+import { createCharge, createManualCharge, submitTransferProof, uploadDonorMedia, PaymentError } from '../../../services/payments'
 import Avatar from '../../../components/Avatar'
 import DonationForm from './DonationForm'
 import SummaryCard from './SummaryCard'
 import StickySubmitBar from './StickySubmitBar'
 import ManualTransferCard from './ManualTransferCard'
-import { api } from '../../../lib/api'
 
 const INITIAL = {
   amount: 10_000,
@@ -30,7 +29,7 @@ export default function SupportPage() {
   const { handle } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const { creator, apiEnabled } = useStore()
+  const { creator } = useStore()
 
   const creatorHandle = handle || creator.handle
   const presetAmount = Number(params.get('amount')) || 0
@@ -103,10 +102,9 @@ export default function SupportPage() {
     setSubmitting(true)
     try {
       if (form.mediaFile) {
-        if (!apiEnabled) throw new Error('Unggah media membutuhkan backend API.')
-        const { data } = await api.uploadMedia(form.mediaFile)
-        payload.mediaUrl = data.url
-        payload.mediaType = data.mime
+        const media = await uploadDonorMedia(form.mediaFile)
+        payload.mediaUrl = media.url
+        payload.mediaType = media.mime
       }
       const charge = await createCharge(payload)
 
