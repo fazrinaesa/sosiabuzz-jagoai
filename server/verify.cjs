@@ -52,6 +52,10 @@ const check = (label, ok, detail = '') => {
     name: 'Nisa',
     email: 'nisa@example.com',
     message: 'Uji verifikasi',
+    greeting: 'Semangat!',
+    creatorHandle: 'diormajorie',
+    isAnonymous: false,
+    hideEmail: false,
     returnUrl: 'http://localhost:5173/diormajorie/thank-you?payId=PAYID',
   })
   check('POST /donations', c1.status === 201 && !!c1.data.payId, c1.data.payId)
@@ -93,6 +97,36 @@ const check = (label, ok, detail = '') => {
     'checkoutUrl dikirim',
     typeof s1.data.checkoutUrl === 'string' && s1.data.checkoutUrl.length > 0,
     s1.data.checkoutUrl,
+  )
+
+  console.log('\n== meta untuk template alert ==')
+  const m = s1.data.meta ?? {}
+  check('name terkirim', m.name === 'Nisa', m.name)
+  check('creator terkirim', m.creatorHandle === 'diormajorie', m.creatorHandle)
+  check('rank angka >= 1', Number.isInteger(m.rank) && m.rank >= 1, String(m.rank))
+  check('isAnonymous tersimpan', m.isAnonymous === false, String(m.isAnonymous))
+  check('hideEmail tersimpan', m.hideEmail === false, String(m.hideEmail))
+  check('greeting tersimpan', m.greeting === 'Semangat!', m.greeting)
+  check('pesan tersimpan apa adanya', m.message === 'Uji verifikasi', m.message)
+
+  // Pesan kosong harus tetap kosong — bukan diisi "Tanpa pesan" oleh frontend.
+  const cEmpty = await post('/donations', {
+    orderId: 'verify_kosong_' + Date.now(),
+    amount: 10000,
+    name: 'Bagas',
+    email: 'bagas@example.com',
+    message: '',
+    creatorHandle: 'diormajorie',
+  })
+  check(
+    'pesan kosong tetap kosong (bukan "Tanpa pesan")',
+    cEmpty.data?.meta?.message === '',
+    JSON.stringify(cEmpty.data?.meta?.message),
+  )
+  check(
+    'rank naik untuk donasi berikutnya',
+    cEmpty.data?.meta?.rank > m.rank,
+    `${m.rank} → ${cEmpty.data?.meta?.rank}`,
   )
 
   console.log('\n== verifikasi tanda tangan webhook ==')

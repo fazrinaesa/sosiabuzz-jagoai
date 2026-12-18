@@ -37,6 +37,8 @@ export default function ThankYouPage() {
   const [status, setStatus] = useState(STATUS.PENDING)
   const [charge, setCharge] = useState(null)
   const [error, setError] = useState(null)
+  // Tagihan tidak ada / payId hilang: berhenti memutar, tampilkan pesan jelas.
+  const [fatal, setFatal] = useState(!payId)
 
   // FAILED dini: QR masih hidup, jadi polling jangan berhenti — penonton
   // mungkin masih membayar dan statusnya bisa berubah jadi PAID.
@@ -44,7 +46,7 @@ export default function ThankYouPage() {
 
   // Poll status pembayaran sampai final.
   useEffect(() => {
-    if (!payId || (isFinalStatus(status) && !premature)) return
+    if (fatal || !payId || (isFinalStatus(status) && !premature)) return
 
     let cancelled = false
     let timer
@@ -65,7 +67,12 @@ export default function ThankYouPage() {
       } catch (err) {
         if (cancelled) return
         setError(err instanceof PaymentError ? err.message : 'Gagal memeriksa status.')
-        // Jangan menyerah: coba lagi, kecuali error-nya final.
+        // not_found = tagihan memang tidak ada. Berhenti memutar; percuma
+        // mengulang. Error lain (jaringan) tetap dicoba lagi.
+        if (err instanceof PaymentError && err.code === 'not_found') {
+          setFatal(true)
+          return
+        }
         if (!(err instanceof PaymentError) || err.retryable) {
           timer = setTimeout(tick, POLL_MS * 2)
         }
@@ -77,9 +84,24 @@ export default function ThankYouPage() {
       cancelled = true
       clearTimeout(timer)
     }
+<<<<<<< HEAD
   }, [payId, status, premature, summary?.payId, summary?.donationId])
+=======
+  }, [payId, status, premature, fatal])
+>>>>>>> main
 
   const view = useMemo(() => {
+    // payId hilang atau tagihan tidak ada → jangan pura-pura masih menunggu.
+    if (fatal) {
+      return {
+        icon: XCircle,
+        ring: 'bg-slate-400 shadow-slate-200',
+        title: 'Tagihan tidak ditemukan',
+        desc: 'Tautan ini tidak terhubung ke tagihan mana pun. Kalau kamu sudah membayar, simpan bukti bayar dan hubungi kreator.',
+        tone: 'from-slate-50',
+      }
+    }
+
     // Didahulukan: FAILED tapi masa bayar belum habis → jangan bilang gagal.
     if (premature) {
       return {
@@ -134,10 +156,10 @@ export default function ThankYouPage() {
           tone: 'from-slate-50',
         }
     }
-  }, [status, premature])
+  }, [status, premature, fatal])
 
   const Icon = view.icon
-  const isPending = !isFinalStatus(status) || premature
+  const isPending = !fatal && (!isFinalStatus(status) || premature)
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -200,7 +222,8 @@ export default function ThankYouPage() {
 
               {error && (
                 <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-900">
-                  {error} Mencoba lagi…
+                  {error}
+                  {fatal ? '' : ' Mencoba lagi…'}
                 </p>
               )}
 

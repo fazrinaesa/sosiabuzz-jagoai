@@ -35,7 +35,7 @@ export default function StickySubmitBar({ amount, submitting, onSubmit }) {
           <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
             Total bayar
           </p>
-          <p className="truncate text-[16px] font-extrabold leading-tight text-slate-900">
+          <p className="truncate text-[17px] font-extrabold leading-tight tracking-tight text-slate-900 tabular-nums">
             {rupiah(amount || 0)}
           </p>
         </div>

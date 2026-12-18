@@ -92,7 +92,7 @@ function uniqueCode() {
   return String(Math.floor(Math.random() * 900) + 100)
 }
 
-function makeManualCharge({ orderId, amount, name, email, message, returnUrl, creatorHandle, mediaUrl, mediaType }) {
+function makeManualCharge({ orderId, amount, meta, returnUrl, creatorHandle }) {
   const payId = id('man')
   const code = uniqueCode()
   return {
@@ -108,10 +108,72 @@ function makeManualCharge({ orderId, amount, name, email, message, returnUrl, cr
     // Transfer manual butuh waktu — beri 24 jam, bukan 15 menit.
     expiresAt: now() + 24 * 60 * 60_000,
     creatorHandle,
-    meta: { name, email, message, mediaUrl, mediaType },
+    meta,
     checkoutUrl: `http://localhost:${PORT}/pay/${payId}`,
     returnUrl: (returnUrl ?? '').replace('PAYID', payId),
     demo: true,
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Data donatur untuk template alert                                   */
+/* ------------------------------------------------------------------ */
+
+const MAX_GREETING = 30
+const MAX_ITEM = 40
+
+/**
+ * Nomor urut donasi hari ini. Dipakai template alert {rank} — "donatur ke-5".
+ *
+ * Dihitung saat tagihan dibuat dan tidak dihitung ulang, supaya angkanya
+ * stabil. Tagihan yang gagal/kedaluwarsa dilewati agar rank tidak bolong.
+ */
+function donorRank() {
+  const startOfDay = new Date()
+  startOfDay.setHours(0, 0, 0, 0)
+  let n = 0
+  for (const c of charges.values()) {
+    if (c.createdAt >= startOfDay.getTime() && c.status !== 'FAILED' && c.status !== 'EXPIRED') {
+      n += 1
+    }
+  }
+  return n + 1
+}
+
+const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+
+/**
+ * Bentuk meta donasi. Variabel template alert: {name} {amount} {message}
+ * {creator} {rank} {greeting}, plus {item} {qty} {unitPrice} {total} untuk
+ * jalur "Traktir Kopi".
+ */
+function buildMeta(body, rank, amount) {
+  const { name, email, message, isAnonymous, hideEmail, creatorHandle, greeting, mediaUrl, mediaType } = body
+  const item = body.item && typeof body.item === 'object' ? body.item : null
+
+  return {
+    name,
+    email,
+    message: clean(message, 250),
+    isAnonymous: Boolean(isAnonymous),
+    hideEmail: Boolean(hideEmail),
+    creatorHandle: clean(creatorHandle, 40),
+    greeting: clean(greeting, MAX_GREETING),
+    rank,
+    amount,
+    // Media alert dari halaman donasi (diunggah ke backend API teman).
+    mediaUrl: typeof mediaUrl === 'string' ? mediaUrl : null,
+    mediaType: typeof mediaType === 'string' ? mediaType : null,
+    ...(item
+      ? {
+          item: {
+            label: clean(item.label, MAX_ITEM),
+            name: clean(item.name, MAX_ITEM),
+            unitPrice: Number(item.unitPrice) || 0,
+            qty: Number(item.qty) || 1,
+          },
+        }
+      : {}),
   }
 }
 
@@ -146,9 +208,11 @@ async function createDonation(req, res) {
     }
   }
 
+  const meta = buildMeta(body, donorRank(), amount)
+
   // Jalur cadangan: transfer manual. Selalu tersedia, tidak bergantung gateway.
   if (channel === 'manual') {
-    const charge = makeManualCharge({ orderId, amount, name, email, message, returnUrl, creatorHandle, mediaUrl, mediaType })
+    const charge = makeManualCharge({ orderId, amount, meta, returnUrl, creatorHandle })
     charges.set(charge.payId, charge)
     console.log(`[MANUAL] ${orderId} → ${charge.payId} (kode ${charge.manualCode})`)
     return json(res, 201, publicCharge(charge))
@@ -197,8 +261,8 @@ async function createDonation(req, res) {
       status: data.status ?? 'PENDING',
       createdAt: now(),
       expiresAt: new Date(data.expiresAt ?? now() + 900_000).getTime(),
-      creatorHandle,
-      meta: { name, email, message, mediaUrl, mediaType },
+    creatorHandle,
+    meta,
       checkoutUrl: data.checkoutUrl,
       demo: false,
     }
@@ -217,7 +281,7 @@ async function createDonation(req, res) {
     createdAt: now(),
     expiresAt: now() + 15 * 60_000,
     creatorHandle,
-    meta: { name, email, message, mediaUrl, mediaType },
+    meta,
     checkoutUrl: `http://localhost:${PORT}/pay/${payId}`,
     returnUrl: (returnUrl ?? '').replace('PAYID', payId),
     demo: true,
@@ -234,6 +298,9 @@ const publicCharge = (c) => ({
   amount: c.amount,
   expiresAt: new Date(c.expiresAt).toISOString(),
   demo: c.demo,
+  // Variabel template alert: {name} {amount} {message} {creator} {rank}
+  // {greeting} — plus {item} {qty} {unitPrice} {total} untuk Traktir Kopi.
+  meta: c.meta,
   ...(c.channel === 'manual'
     ? {
         channel: 'manual',
@@ -293,6 +360,9 @@ async function getDonation(res, payId) {
     status: c.status,
     amount: c.amount,
     paidAt: c.paidAt ?? null,
+    // Variabel template alert: {name} {amount} {message} {creator} {rank}
+    // {greeting} — plus {item} {qty} {unitPrice} {total} untuk Traktir Kopi.
+    meta: c.meta,
     // Dipakai halaman terima kasih untuk tahu apakah masa bayar masih terbuka:
     // gateway bisa menandai FAILED padahal QR masih berlaku sampai expiresAt.
     expiresAt: new Date(c.expiresAt).toISOString(),

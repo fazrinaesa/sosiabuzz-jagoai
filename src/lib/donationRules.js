@@ -4,6 +4,7 @@ export const MIN_AMOUNT = 10_000 // minimum gateway JagoAI Pay (bawaan)
 export const MAX_AMOUNT = 25_000_000
 export const MAX_MESSAGE = 250 // SociaBuzz memakai 250
 export const MAX_NAME = 40
+export const MAX_GREETING = 30
 export const QUICK_AMOUNTS = [10_000, 25_000, 50_000, 100_000, 200_000]
 
 /** Chip saran pesan — dipendekkan agar 2 muat sebaris di layar 375px. */
@@ -14,12 +15,27 @@ export const PRESET_MESSAGES = [
   'Request bahas RAG',
 ]
 
+/**
+ * Sapaan singkat untuk template alert ({greeting}). Satu ketukan, jadi
+ * donatur tidak perlu mengetik — dan admin punya nilai yang konsisten.
+ */
+export const GREETINGS = ['Semangat!', 'Keren!', 'Mantap!', 'Auto juara!', 'Lanjut terus!']
+
+/** Paket "Traktir Kopi" — satu item, jumlah bisa diubah donatur. */
+export const COFFEE_ITEM = {
+  label: 'Traktir Kopi',
+  name: 'Kopi Susu',
+  unitPrice: 25_000,
+  qty: 1,
+  maxQty: 20,
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 /**
  * @returns {{ ok: boolean, errors: Record<string,string> }}
  */
-export function validateDonation({ amount, name, email, message, agreed, isAdult, isAnonymous }) {
+export function validateDonation({ amount, name, email, message, agreed, isAdult, anonymous, greeting }) {
   const errors = {}
 
   if (!Number.isFinite(amount) || amount < MIN_AMOUNT) {
@@ -30,7 +46,8 @@ export function validateDonation({ amount, name, email, message, agreed, isAdult
     errors.amount = 'Nominal harus bilangan bulat'
   }
 
-  if (!isAnonymous) {
+  // Anonim → nama tidak dipakai, jangan minta diisi.
+  if (!anonymous) {
     if (!name.trim()) errors.name = 'Nama wajib diisi'
     else if (name.trim().length > MAX_NAME) errors.name = `Nama maksimal ${MAX_NAME} karakter`
   }
@@ -40,6 +57,10 @@ export function validateDonation({ amount, name, email, message, agreed, isAdult
 
   if (message.length > MAX_MESSAGE) {
     errors.message = `Pesan maksimal ${MAX_MESSAGE} karakter`
+  }
+
+  if ((greeting ?? '').length > MAX_GREETING) {
+    errors.greeting = `Sapaan maksimal ${MAX_GREETING} karakter`
   }
 
   if (!agreed) {
