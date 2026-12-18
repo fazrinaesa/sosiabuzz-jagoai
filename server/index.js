@@ -16,8 +16,10 @@ import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { uploadFile, serveUpload } from './upload.js'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
+const UPLOAD_DIR = process.env.UPLOAD_DIR ?? join(ROOT, 'uploads')
 const PORT = Number(process.env.MOCK_PORT ?? 4000)
 const JAGOAI_PAY_URL = process.env.JAGOAI_PAY_URL ?? 'https://pay.jagoai.dev'
 const JAGOAI_PAY_KEY = process.env.JAGOAI_PAY_KEY ?? ''
@@ -39,7 +41,7 @@ const id = (prefix) => `${prefix}_${randomBytes(6).toString('hex')}`
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type,Authorization',
 }
 
 const json = (res, code, body) => {
@@ -524,6 +526,15 @@ const server = createServer(async (req, res) => {
       return await handleWebhook(req, res)
     }
 
+    if (req.method === 'POST' && pathname === '/api/v1/uploads/image') {
+      return await uploadFile(req, res, { uploadDir: UPLOAD_DIR, port: PORT, kind: 'image' })
+    }
+    if (req.method === 'POST' && pathname === '/api/v1/uploads/media') {
+      return await uploadFile(req, res, { uploadDir: UPLOAD_DIR, port: PORT, kind: 'media' })
+    }
+    const uploadName = pathname.match(/^\/uploads\/([^/]+)$/)
+    if (req.method === 'GET' && uploadName) return serveUpload(res, UPLOAD_DIR, uploadName[1])
+
     if (req.method === 'POST' && pathname === '/donations') return await createDonation(req, res)
     if (req.method === 'GET' && pathname === '/overlay/alerts') return getOverlayAlerts(res, url)
 
@@ -539,7 +550,12 @@ const server = createServer(async (req, res) => {
     if (p && req.method === 'GET') return await payPage(res, p[1])
 
     if (pathname === '/health') {
-      return json(res, 200, { ok: true, mode: LIVE ? 'LIVE' : 'MOCK', charges: charges.size })
+      return json(res, 200, {
+        ok: true,
+        mode: LIVE ? 'LIVE' : 'MOCK',
+        storage: process.env.KROOMBOX_API_KEY ? 'CDN' : 'LOCAL',
+        charges: charges.size,
+      })
     }
 
     fail(res, 404, 'not_found', 'Rute tidak dikenal')

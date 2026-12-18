@@ -118,7 +118,7 @@ export default function CreatorLayout() {
           <Logo compact />
         </Link>
         <span className="ml-auto rounded-full bg-jago-50 px-2.5 py-1 text-[11px] font-bold text-jago-700 num">
-          {rupiah(balance.available, { compact: true })}
+          {rupiah(balance.earned, { compact: true })}
         </span>
       </div>
 
@@ -216,7 +216,7 @@ export default function CreatorLayout() {
                 className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-bold text-slate-700 transition hover:border-jago-200 hover:bg-jago-50"
               >
                 <Wallet className="h-3.5 w-3.5 text-jago-600" />
-                <span className="num">{rupiah(balance.available)}</span>
+                <span className="num">{rupiah(balance.earned)}</span>
               </Link>
 
               <Link

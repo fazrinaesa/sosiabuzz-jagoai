@@ -1,13 +1,13 @@
 """Autentikasi kreator (PRD F-01)."""
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 from sqlalchemy import select
 
 from ..config import settings
 from ..deps import CurrentCreator, SessionDep
 from ..errors import ConflictError, ForbiddenError, UnauthorizedError, ValidationError
-from ..models import Creator, CreatorSettings, RefreshToken
+from ..models import Creator, CreatorSettings, LoginSession, RefreshToken
 from ..schemas import (
     CreatorPublic,
     LoginRequest,
@@ -36,12 +36,27 @@ def _naive_utc(dt: datetime) -> datetime:
     return dt.replace(tzinfo=None) if dt.tzinfo else dt
 
 
-async def _issue_tokens(session, creator: Creator) -> tuple[str, str]:
+async def _issue_tokens(session, creator: Creator, request: Request, *, method: str = "email", session_id: str | None = None) -> tuple[str, str]:
+    if session_id is None:
+        login_session = LoginSession(
+            creator_id=creator.id,
+            method=method,
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent", "")[:255],
+        )
+        session.add(login_session)
+        await session.flush()
+        session_id = login_session.id
+    else:
+        login_session = await session.get(LoginSession, session_id)
+        if login_session and login_session.creator_id == creator.id:
+            login_session.last_used_at = datetime.now(timezone.utc)
     access = create_access_token(creator.id)
     refresh, expires = create_refresh_token(creator.id)
     session.add(
         RefreshToken(
             creator_id=creator.id,
+            session_id=session_id,
             token_hash=hash_refresh_token(refresh),
             expires_at=expires,
         )
@@ -86,7 +101,7 @@ async def register(payload: RegisterRequest, session: SessionDep):
 
 
 @router.post("/login", response_model=dict)
-async def login(payload: LoginRequest, session: SessionDep):
+async def login(payload: LoginRequest, session: SessionDep, request: Request):
     creator = await session.scalar(select(Creator).where(Creator.email == payload.email))
 
     if creator is None or not verify_password(payload.password, creator.password_hash):
@@ -108,7 +123,7 @@ async def login(payload: LoginRequest, session: SessionDep):
 
     creator.failed_login_count = 0
     creator.locked_until = None
-    access, refresh = await _issue_tokens(session, creator)
+    access, refresh = await _issue_tokens(session, creator, request)
     await session.commit()
 
     return {
@@ -127,7 +142,7 @@ async def login(payload: LoginRequest, session: SessionDep):
 
 
 @router.post("/refresh", response_model=dict)
-async def refresh(payload: RefreshRequest, session: SessionDep):
+async def refresh(payload: RefreshRequest, session: SessionDep, request: Request):
     token_hash = hash_refresh_token(payload.refresh_token)
     row = await session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
 
@@ -142,7 +157,7 @@ async def refresh(payload: RefreshRequest, session: SessionDep):
     if creator is None:
         raise UnauthorizedError("Kreator tidak ditemukan")
 
-    access, new_refresh = await _issue_tokens(session, creator)
+    access, new_refresh = await _issue_tokens(session, creator, request, session_id=row.session_id)
     await session.commit()
 
     return {
@@ -160,7 +175,37 @@ async def logout(payload: RefreshRequest, session: SessionDep):
     row = await session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
     if row and row.revoked_at is None:
         row.revoked_at = datetime.now(timezone.utc)
+        if row.session_id:
+            login_session = await session.get(LoginSession, row.session_id)
+            if login_session and login_session.creator_id == row.creator_id:
+                login_session.ended_at = datetime.now(timezone.utc)
         await session.commit()
+
+
+@router.get("/sessions", response_model=dict)
+async def list_sessions(creator: CurrentCreator, session: SessionDep):
+    rows = (await session.scalars(
+        select(LoginSession).where(LoginSession.creator_id == creator.id)
+        .order_by(LoginSession.created_at.desc()).limit(20)
+    )).all()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    result = []
+    for row in rows:
+        active_token = await session.scalar(select(RefreshToken.id).where(
+            RefreshToken.session_id == row.id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        ).limit(1))
+        result.append({
+            "id": row.id,
+            "method": row.method,
+            "ip_address": row.ip_address,
+            "user_agent": row.user_agent,
+            "created_at": row.created_at.isoformat(),
+            "last_used_at": row.last_used_at.isoformat(),
+            "active": row.ended_at is None and active_token is not None,
+        })
+    return {"data": {"active_count": sum(item["active"] for item in result), "sessions": result}}
 
 
 @router.post("/verify-email", response_model=dict)

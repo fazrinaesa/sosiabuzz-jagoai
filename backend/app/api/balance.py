@@ -1,12 +1,9 @@
 """Saldo & pencairan (PRD F-09). Saldo dihitung dari ledger, bukan kolom statis."""
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, status
 from sqlalchemy import func, select
 
-from ..config import settings
 from ..deps import CurrentCreator, SessionDep
-from ..errors import ValidationError
+from ..errors import AppError, ValidationError
 from ..models import Donation, LedgerEntry, Payout, PayoutAccount
 from ..schemas import (
     BalanceOut,
@@ -132,59 +129,9 @@ async def add_account(
     }
 
 
-@router.post("/payouts", response_model=dict, status_code=status.HTTP_201_CREATED)
+@router.post("/payouts", response_model=dict)
 async def create_payout(payload: PayoutCreate, creator: CurrentCreator, session: SessionDep):
-    if payload.amount < settings.min_payout_amount:
-        raise ValidationError(
-            f"Minimal pencairan Rp{settings.min_payout_amount:,}".replace(",", "."),
-            code="BELOW_MINIMUM_PAYOUT",
-        )
-
-    _earned, _paid_out, _in_flight, ledger_total, _gross = await _totals(session, creator.id)
-    available = max(ledger_total, 0)
-    if payload.amount > available:
-        raise ValidationError(
-            f"Saldo tidak mencukupi. Tersedia Rp{available:,}".replace(",", "."),
-            code="INSUFFICIENT_BALANCE",
-        )
-
-    account = await session.get(PayoutAccount, payload.payout_account_id)
-    if account is None or account.creator_id != creator.id:
-        raise ValidationError("Rekening tidak ditemukan", code="VALIDATION_ERROR")
-
-    payout = Payout(
-        creator_id=creator.id,
-        payout_account_id=account.id,
-        amount=payload.amount,
-        fee=settings.payout_fee,
-        net_amount=payload.amount - settings.payout_fee,
-        status="processing",
-        otp_verified_at=datetime.now(timezone.utc),
-    )
-    session.add(payout)
-    await session.flush()
-
-    session.add(
-        LedgerEntry(
-            creator_id=creator.id,
-            payout_id=payout.id,
-            entry_type="payout_debit",
-            amount=-payload.amount,
-            description="Pencairan saldo",
-        )
-    )
-    await session.commit()
-
-    return {
-        "data": {
-            "payout_id": payout.id,
-            "amount": payout.amount,
-            "fee": payout.fee,
-            "net_amount": payout.net_amount,
-            "status": payout.status,
-            "estimated_completion": "1 hari kerja",
-        }
-    }
+    raise AppError("Pencairan manual tidak tersedia; penyaluran dikelola JagoAI Pay", code="PAYOUT_DISABLED", status_code=410)
 
 
 @router.get("/payouts", response_model=dict)

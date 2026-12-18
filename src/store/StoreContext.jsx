@@ -287,13 +287,19 @@ export function StoreProvider({ children }) {
       ])
 
     const activeGoal = goalsRes.data?.[0]
+    const donationRows = [...donationsRes.data]
+    const totalPages = Math.ceil((donationsRes.meta?.total ?? donationRows.length) / 100)
+    for (let page = 2; page <= totalPages; page += 1) {
+      const next = await api.donations({ page, per_page: 100 })
+      donationRows.push(...next.data)
+    }
 
     dispatch({
       type: 'hydrate',
       payload: {
         creator: mapCreator(me.data),
         settings: { ...initialState.settings, ...mapSettings(me.data.settings) },
-        donations: donationsRes.data.map(mapDonation),
+        donations: donationRows.map(mapDonation),
         payouts: payoutsRes.data.map(mapPayout),
         payoutAccounts: accountsRes.data.map(mapAccount),
         // Jangan jatuh ke seed: kalau kreator belum membuat target, tampilkan
@@ -524,12 +530,15 @@ export function StoreProvider({ children }) {
       // Profil kreator (nama + bio). Mode demo cukup di state lokal.
       updateProfile: async (payload) => {
         if (live) {
-          await api.updateMe({
+          const response = await api.updateMe({
             display_name: payload.displayName,
             bio: payload.bio,
             avatar_url: payload.avatarUrl,
             handle: payload.handle,
           })
+          if (payload.handle && response.data?.handle !== payload.handle) {
+            throw new Error('FastAPI yang berjalan belum mendukung perubahan username. Jalankan backend terbaru.')
+          }
           await refresh()
         } else {
           dispatch({ type: 'updateCreator', payload })

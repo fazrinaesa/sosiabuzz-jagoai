@@ -14,6 +14,8 @@ SessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=
 # membuat tabel baru — kolom baru pada tabel lama harus lewat ALTER TABLE.
 # Sengaja sederhana (bukan Alembic) karena prototipe ini memakai SQLite.
 _ADDED_COLUMNS = {
+    "refresh_tokens": {"session_id": "VARCHAR(36)"},
+    "donations": {"media_url": "TEXT", "media_type": "VARCHAR(50)", "last_payment_check_at": "DATETIME"},
     "creator_settings": {
         "overlay_animation": "VARCHAR(20) DEFAULT 'slide'",
         "overlay_sound": "VARCHAR(20) DEFAULT 'bell'",
@@ -55,7 +57,8 @@ async def init_db() -> None:
     """Buat tabel jika belum ada. Di production gunakan Alembic."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        await _ensure_columns(conn)
+        if engine.dialect.name == "sqlite":
+            await _ensure_columns(conn)
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:

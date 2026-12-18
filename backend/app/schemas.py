@@ -1,7 +1,7 @@
 """Skema request/response. Format response mengikuti PRD §10.4."""
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import AliasChoices, BaseModel, EmailStr, Field
 
 
 # ---------------------------------------------------------------- envelope
@@ -166,6 +166,8 @@ class DonationCreate(BaseModel):
     message: str | None = Field(default=None, max_length=500)
     is_anonymous: bool = False
     hide_email: bool = False
+    media_url: str | None = Field(default=None, max_length=2048)
+    media_type: str | None = None
 
 
 class FeeOut(BaseModel):
@@ -199,6 +201,8 @@ class DonationOut(BaseModel):
     net_amount: int
     supporter_name: str
     message: str | None = None
+    media_url: str | None = None
+    media_type: str | None = None
     status: str
     is_anonymous: bool
     message_visible: bool
@@ -308,16 +312,17 @@ class PayoutOut(BaseModel):
 
 # ---------------------------------------------------------------- webhook
 class WebhookData(BaseModel):
-    pay_id: str | None = None
-    app_order_id: str
+    pay_id: str | None = Field(default=None, validation_alias=AliasChoices("payId", "pay_id"))
+    app_order_id: str | None = Field(default=None, validation_alias=AliasChoices("appOrderId", "app_order_id"))
     amount: int
-    paid_at: datetime | None = None
-    payment_method: str | None = None
+    paid_at: datetime | None = Field(default=None, validation_alias=AliasChoices("paidAt", "paid_at"))
+    payment_method: str | None = Field(default=None, validation_alias=AliasChoices("paymentMethod", "payment_method"))
+    metadata: dict = Field(default_factory=dict)
 
 
 class WebhookPayload(BaseModel):
-    event_id: str
-    event_type: str
+    event_id: str = Field(validation_alias=AliasChoices("eventId", "event_id"))
+    event_type: str = Field(validation_alias=AliasChoices("event", "event_type"))
     data: WebhookData
 
 

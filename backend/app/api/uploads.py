@@ -10,12 +10,15 @@ File disimpan di `uploads/` dan disajikan lewat StaticFiles di `/uploads`.
 """
 import io
 import secrets
+import httpx
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from PIL import Image, UnidentifiedImageError
 
 from ..deps import CurrentCreator
-from ..errors import ValidationError
+from ..config import settings
+from ..errors import UpstreamError, ValidationError
+from ..services.cdn import upload_to_cdn
 from ..uploads import UPLOAD_DIR, UPLOAD_URL_PREFIX
 
 router = APIRouter(tags=["uploads"])
@@ -79,6 +82,15 @@ async def upload_image(
     raw = await file.read(MAX_BYTES + 1)
     data, ext = _validate(kind, raw)
 
+    if settings.kroombox_api_key:
+        try:
+            asset = await upload_to_cdn(data, f"image/{'jpeg' if ext == 'jpg' else 'png'}", f"{kind}-{creator.id[:8]}.{ext}")
+        except (RuntimeError, httpx.HTTPError) as exc:
+            raise UpstreamError(str(exc) if isinstance(exc, RuntimeError) else "CDN tidak dapat dihubungi") from exc
+        return {"data": {**asset, "kind": kind, "storage": "cdn"}}
+    if settings.env == "production":
+        raise UpstreamError("KROOMBOX_API_KEY belum diatur di backend")
+
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     name = f"{kind}-{creator.id[:8]}-{secrets.token_hex(6)}.{ext}"
     (UPLOAD_DIR / name).write_bytes(data)
@@ -88,6 +100,7 @@ async def upload_image(
             "url": f"{str(request.base_url).rstrip('/')}{UPLOAD_URL_PREFIX}/{name}",
             "kind": kind,
             "size": len(data),
+            "storage": "local",
         }
     }
 
@@ -111,7 +124,15 @@ async def upload_donor_media(request: Request, file: UploadFile = File(...)):
         ext = "webm"
     else:
         _fail("Gunakan JPG, PNG, GIF, MP4, atau WebM")
+    if settings.kroombox_api_key:
+        try:
+            asset = await upload_to_cdn(raw, mime, f"donor-{secrets.token_hex(8)}.{ext}")
+        except (RuntimeError, httpx.HTTPError) as exc:
+            raise UpstreamError(str(exc) if isinstance(exc, RuntimeError) else "CDN tidak dapat dihubungi") from exc
+        return {"data": {**asset, "storage": "cdn"}}
+    if settings.env == "production":
+        raise UpstreamError("KROOMBOX_API_KEY belum diatur di backend")
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     name = f"donor-{secrets.token_hex(16)}.{ext}"
     (UPLOAD_DIR / name).write_bytes(raw)
-    return {"data": {"url": f"{str(request.base_url).rstrip('/')}{UPLOAD_URL_PREFIX}/{name}", "mime": mime}}
+    return {"data": {"url": f"{str(request.base_url).rstrip('/')}{UPLOAD_URL_PREFIX}/{name}", "mime": mime, "storage": "local"}}

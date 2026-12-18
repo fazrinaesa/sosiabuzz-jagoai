@@ -1,6 +1,8 @@
 """Dukungan: pembuatan tagihan, riwayat, dan aksi pesan (PRD F-04, F-07)."""
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
+from urllib.parse import urlparse
+import httpx
 
 from fastapi import APIRouter, Header, Query, status
 from sqlalchemy import func, select
@@ -20,6 +22,7 @@ from ..schemas import (
 )
 from ..services.fees import compute_fees
 from ..services.payment import get_payment_provider
+from ..services.donation_settlement import settle_paid
 
 router = APIRouter(tags=["donations"])
 
@@ -46,6 +49,11 @@ async def create_donation(
         raise ValidationError(
             f"Nominal minimal Rp{min_amount:,}".replace(",", "."), code="AMOUNT_BELOW_MINIMUM"
         )
+    if payload.media_url:
+        media_url = urlparse(payload.media_url)
+        local_dev = settings.env != "production" and media_url.scheme == "http" and media_url.hostname in ("localhost", "127.0.0.1")
+        if (media_url.scheme != "https" and not local_dev) or payload.media_type not in ("image/jpeg", "image/png", "image/gif", "video/mp4", "video/webm"):
+            raise ValidationError("Media donasi tidak valid", code="INVALID_MEDIA")
 
     # appOrderId = kunci idempoten. Pakai header bila ada agar klik ganda
     # mengembalikan tagihan yang sama, bukan membuat dua tagihan (PRD §9.2).
@@ -87,6 +95,8 @@ async def create_donation(
         supporter_name="Anonim" if payload.is_anonymous else payload.supporter_name,
         supporter_email=None if payload.hide_email else payload.supporter_email,
         message=payload.message,
+        media_url=payload.media_url,
+        media_type=payload.media_type,
         is_anonymous=payload.is_anonymous,
         hide_email=payload.hide_email,
         status="pending",
@@ -122,7 +132,26 @@ async def donation_status(donation_id: str, session: SessionDep):
     if donation is None:
         raise NotFoundError("Transaksi tidak ditemukan", code="DONATION_NOT_FOUND")
 
+    # Cadangan saat URL webhook aplikasi JagoAI Pay belum dikonfigurasi.
+    # Hanya status PAID yang mengubah donasi; gateway pernah mengembalikan
+    # FAILED terlalu dini saat QR pembayaran masih berlaku.
+    checked = donation.last_payment_check_at
+    if checked and checked.tzinfo is None:
+        checked = checked.replace(tzinfo=timezone.utc)
     now = datetime.now(timezone.utc)
+    if settings.pay_api_key and donation.status != "verified" and donation.payment_reference and (not checked or (now - checked).total_seconds() >= 10):
+        donation.last_payment_check_at = now
+        await session.commit()
+        try:
+            charge = await get_payment_provider().get_charge(donation.payment_reference)
+            charge = charge.get("data") or charge
+            if isinstance(charge, dict) and str(charge.get("status", "")).upper() == "PAID" and charge.get("amount") is not None and charge.get("payId", donation.payment_reference) == donation.payment_reference and charge.get("appOrderId", donation.app_order_id) == donation.app_order_id:
+                paid_at = datetime.fromisoformat(charge["paidAt"].replace("Z", "+00:00")) if charge.get("paidAt") else None
+                method = charge.get("paymentMethod")
+                await settle_paid(session, donation, amount=int(charge.get("amount", 0)), paid_at=paid_at, payment_method=method if isinstance(method, str) else None)
+        except (httpx.HTTPError, ValueError, TypeError):
+            pass
+
     expires = donation.expires_at
     if expires.tzinfo is None:
         expires = expires.replace(tzinfo=timezone.utc)
@@ -171,6 +200,8 @@ async def list_donations(
                 net_amount=d.net_amount,
                 supporter_name=d.supporter_name,
                 message=d.message,
+                media_url=d.media_url,
+                media_type=d.media_type,
                 status=d.status,
                 is_anonymous=d.is_anonymous,
                 message_visible=d.message_visible,

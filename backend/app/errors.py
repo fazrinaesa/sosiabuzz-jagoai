@@ -7,10 +7,12 @@ class AppError(Exception):
     code: str = "INTERNAL_ERROR"
     status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
 
-    def __init__(self, message: str = "", *, code: str | None = None, details: list | None = None):
+    def __init__(self, message: str = "", *, code: str | None = None, details: list | None = None, status_code: int | None = None):
         super().__init__(message or self.code)
         if code:
             self.code = code
+        if status_code is not None:
+            self.status_code = status_code
         self.message = message or self.code
         self.details = details or []
 
@@ -43,6 +45,11 @@ class ConflictError(AppError):
 class RateLimitedError(AppError):
     code = "RATE_LIMITED"
     status_code = status.HTTP_429_TOO_MANY_REQUESTS
+
+
+class UpstreamError(AppError):
+    code = "CDN_UPLOAD_FAILED"
+    status_code = status.HTTP_502_BAD_GATEWAY
 
 
 def register_error_handlers(app: FastAPI) -> None:

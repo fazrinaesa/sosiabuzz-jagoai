@@ -10,4 +10,5 @@ import tempfile
 _db_path = os.path.join(tempfile.mkdtemp(prefix="jagobuzz-test-"), "test.db")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_db_path}"
 os.environ["PAY_API_KEY"] = ""
+os.environ["PAY_MOCK_MODE"] = "true"
 os.environ["PAY_WEBHOOK_SECRET"] = "test-secret"

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Save,
   ShieldCheck,
@@ -19,6 +19,7 @@ import { useStore } from '../../store/StoreContext'
 import { PAYMENT_METHODS } from '../../lib/mockData'
 import Avatar from '../../components/Avatar'
 import { rupiah } from '../../lib/format'
+import { api } from '../../lib/api'
 
 function Toggle({ checked, onChange, label, description }) {
   return (
@@ -58,10 +59,12 @@ const TABS = [
 ]
 
 export default function CreatorSettings() {
-  const { creator, settings, updateSettings, reset, updateProfile } = useStore()
+  const { creator, settings, updateSettings, reset, updateProfile, mode } = useStore()
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [tab, setTab] = useState('profil')
+  const [sessionData, setSessionData] = useState(null)
+  const [sessionError, setSessionError] = useState('')
   const [profile, setProfile] = useState({
     displayName: creator.displayName ?? '',
     bio: creator.bio ?? '',
@@ -75,6 +78,17 @@ export default function CreatorSettings() {
     setSeenKey(creatorKey)
     setProfile({ displayName: creator.displayName ?? '', bio: creator.bio ?? '' })
   }
+
+  useEffect(() => {
+    if (tab !== 'keamanan' || mode !== 'ready') return
+    let active = true
+    api.sessions().then(({ data }) => {
+      if (active) { setSessionData(data); setSessionError('') }
+    }).catch((error) => {
+      if (active) setSessionError(error.status === 404 ? 'Backend sesi belum aktif. Jalankan FastAPI terbaru.' : error.message || 'Gagal memuat sesi')
+    })
+    return () => { active = false }
+  }, [tab, mode])
 
   const save = async () => {
     setSaving(true)
@@ -412,18 +426,37 @@ export default function CreatorSettings() {
                 <span className="flex items-center gap-2 text-slate-600">
                   <Lock className="h-3.5 w-3.5 text-slate-400" /> Verifikasi 2 langkah
                 </span>
-                <span className="font-bold text-emerald-600">Aktif</span>
+                <span className="font-bold text-slate-500">Belum tersedia</span>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3">
                 <span className="text-slate-600">Sesi aktif</span>
-                <span className="font-bold text-slate-700">1 perangkat</span>
+                <span className="font-bold text-slate-700">{mode === 'ready' ? sessionData ? `${sessionData.active_count} perangkat` : 'Memuat…' : 'Mode demo'}</span>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3">
                 <span className="text-slate-600">Metode masuk</span>
                 <span className="font-bold text-slate-700">Email & Google</span>
               </div>
             </div>
+            {sessionError && <p className="px-5 pb-4 text-xs font-semibold text-rose-600">{sessionError}</p>}
           </section>
+
+          {mode === 'ready' && sessionData && (
+            <section className="panel">
+              <div className="panel-head"><h2 className="text-[15px] font-bold text-slate-900">Riwayat login</h2></div>
+              <div className="divide-y divide-slate-100 p-5 pt-1">
+                {sessionData.sessions.length === 0 && <p className="py-3 text-xs text-slate-500">Belum ada riwayat login.</p>}
+                {sessionData.sessions.map((item) => (
+                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+                    <div>
+                      <p className="font-bold text-slate-800">{item.method === 'google' ? 'Google' : 'Email'} · {new Date(item.created_at).toLocaleString('id-ID')}</p>
+                      <p className="mt-1 max-w-[420px] truncate text-slate-500" title={item.user_agent || ''}>{item.ip_address || 'IP tidak tersedia'} · {item.user_agent || 'Perangkat tidak diketahui'}</p>
+                    </div>
+                    <span className={item.active ? 'font-bold text-emerald-600' : 'text-slate-500'}>{item.active ? 'Aktif' : 'Berakhir'}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section className="panel border-rose-200">
             <div className="panel-head border-rose-100">

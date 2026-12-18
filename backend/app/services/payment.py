@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from ..config import settings
+from ..errors import AppError
 
 
 @dataclass
@@ -75,7 +76,7 @@ class JagoPayProvider(PaymentProvider):
         payload = {
             "appOrderId": app_order_id,
             "amount": amount,
-            "channel": "SP",
+            "channel": "auto",
             "description": description,
             "customer": {"name": customer_name},
             "metadata": metadata,
@@ -112,4 +113,6 @@ class JagoPayProvider(PaymentProvider):
 def get_payment_provider() -> PaymentProvider:
     if settings.pay_api_key:
         return JagoPayProvider(settings.pay_base_url, settings.pay_api_key)
-    return MockPaymentProvider()
+    if settings.pay_mock_mode and settings.env != "production":
+        return MockPaymentProvider()
+    raise AppError("PAY_API_KEY JagoAI Pay belum diatur di backend", code="PAY_NOT_CONFIGURED", status_code=503)

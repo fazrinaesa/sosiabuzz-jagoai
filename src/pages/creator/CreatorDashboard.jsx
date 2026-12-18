@@ -89,13 +89,13 @@ export default function CreatorDashboard() {
 
           <div className="relative flex items-center justify-between">
             <span className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-white/70">
-              <Wallet className="h-4 w-4" /> Saldo tersedia
+              <Wallet className="h-4 w-4" /> Penghasilan bersih
             </span>
             <ArrowUpRight className="h-4 w-4 text-white/50 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </div>
 
           <p className="num relative mt-4 text-[34px] font-extrabold leading-none tracking-tight sm:text-[40px]">
-            {rupiah(balance.available)}
+            {rupiah(balance.earned)}
           </p>
 
           <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/70">
@@ -103,14 +103,10 @@ export default function CreatorDashboard() {
               Total penghasilan{' '}
               <b className="num font-bold text-white">{rupiah(balance.earned, { compact: true })}</b>
             </span>
-            <span>
-              Sudah dicairkan{' '}
-              <b className="num font-bold text-white">{rupiah(balance.totalWithdrawn, { compact: true })}</b>
-            </span>
           </div>
 
           <div className="relative mt-5 inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1.5 text-[12px] font-bold text-white backdrop-blur-sm transition group-hover:bg-white/25">
-            Cairkan dana <ChevronRight className="h-3.5 w-3.5" />
+            Lihat riwayat donasi <ArrowUpRight className="h-3.5 w-3.5" />
           </div>
         </Link>
 

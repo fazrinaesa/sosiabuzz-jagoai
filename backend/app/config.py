@@ -23,8 +23,15 @@ class Settings(BaseSettings):
     # JagoAI Pay
     pay_base_url: str = "https://pay.jagoai.dev"
     pay_api_key: str = ""
+    pay_mock_mode: bool = False
     pay_webhook_secret: str = "dev-webhook-secret"
     pay_webhook_tolerance_seconds: int = 300
+
+    # Penyimpanan media CDNKroombox (server-side).
+    kroombox_api_key: str = ""
+    kroombox_cdn_url: str = "https://api-cdn.kroombox.com"
+    kroombox_auth_header: str = ""
+    kroombox_auth_prefix: str = ""
 
     # Google OAuth
     # Kosong = login Google nonaktif. Isi Client ID + Secret untuk mengaktifkan.

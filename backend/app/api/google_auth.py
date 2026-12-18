@@ -11,7 +11,7 @@ Bila google_client_id kosong, endpoint mengembalikan 503 agar frontend tahu
 fitur belum dikonfigurasi — bukan error tak terduga.
 """
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from ..config import settings
@@ -96,7 +96,7 @@ async def google_config():
 
 
 @router.post("/google", response_model=dict)
-async def google_login(payload: GoogleLoginRequest, session: SessionDep):
+async def google_login(payload: GoogleLoginRequest, session: SessionDep, request: Request):
     if not _google_enabled():
         raise AppError(
             "Login Google belum dikonfigurasi",
@@ -150,7 +150,7 @@ async def google_login(payload: GoogleLoginRequest, session: SessionDep):
 
     creator.failed_login_count = 0
     creator.locked_until = None
-    access, refresh = await _issue_tokens(session, creator)
+    access, refresh = await _issue_tokens(session, creator, request, method="google")
     await session.commit()
 
     return {

@@ -72,6 +72,31 @@ def _sign(raw: bytes, ts: str) -> str:
     return hmac.new(b"test-secret", f"{ts}.".encode() + raw, hashlib.sha256).hexdigest()
 
 
+def test_gateway_webhook_format_updates_donation_history(client, creator):
+    token, handle = creator
+    order_id = "ord_gateway_format_1"
+    made = client.post(f"{API}/donations", json={
+        "handle": handle, "amount": 100_000, "supporter_name": "Rani",
+        "media_url": "https://cdn.example.test/rani.gif", "media_type": "image/gif",
+    }, headers={"X-Idempotency-Key": order_id})
+    assert made.status_code == 201, made.text
+    charge = made.json()["data"]
+    payload = {"eventId": "evt_gateway_format_1", "event": "charge.paid", "data": {
+        "payId": charge["pay_id"], "status": "PAID", "amount": charge["total_paid"],
+        "metadata": {"orderId": order_id},
+    }}
+    raw = json.dumps(payload).encode()
+    ts = str(int(datetime.now(timezone.utc).timestamp()))
+    result = client.post(f"{API}/webhooks/jagoai-pay", content=raw, headers={
+        "X-JagoaiPay-Signature": f"t={ts},v1={_sign(raw, ts)}",
+    })
+    assert result.status_code == 200, result.text
+    history = client.get(f"{API}/donations", headers=_auth(token)).json()["data"]
+    row = next(item for item in history if item["id"] == charge["donation_id"])
+    assert row["status"] == "verified"
+    assert row["media_url"] == "https://cdn.example.test/rani.gif"
+
+
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200

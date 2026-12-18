@@ -12,6 +12,7 @@ import {
 import { useStore } from '../../store/StoreContext'
 import { rupiah } from '../../lib/format'
 import { STATUS, getChargeStatus, isFinalStatus, isPrematureFail, PaymentError } from '../../services/payments'
+import { api } from '../../lib/api'
 
 const POLL_MS = 3000
 
@@ -50,7 +51,12 @@ export default function ThankYouPage() {
 
     const tick = async () => {
       try {
-        const res = await getChargeStatus(payId)
+        const res = summary?.payId === payId && summary?.donationId
+          ? await api.donationStatus(summary.donationId).then(({ data }) => ({
+              ...data,
+              status: { verified: STATUS.PAID, pending: STATUS.PENDING, review: STATUS.REVIEW, rejected: STATUS.REJECTED, expired: STATUS.EXPIRED }[data.status] || data.status?.toUpperCase(),
+            }))
+          : await getChargeStatus(payId)
         if (cancelled) return
         setStatus(res.status)
         setCharge(res)
@@ -71,7 +77,7 @@ export default function ThankYouPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [payId, status, premature])
+  }, [payId, status, premature, summary?.payId, summary?.donationId])
 
   const view = useMemo(() => {
     // Didahulukan: FAILED tapi masa bayar belum habis → jangan bilang gagal.

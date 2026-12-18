@@ -24,6 +24,8 @@ __pycache__/
 backend/.env
 backend/*.db
 backend/.venv/
+backend/uploads/
+server/uploads/
 .pytest_cache/
 *.pyc
 

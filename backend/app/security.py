@@ -72,6 +72,12 @@ def sign_payload(raw_body: bytes, timestamp: str) -> str:
 
 
 def verify_webhook_signature(raw_body: bytes, timestamp: str, signature: str) -> bool:
+    if signature.startswith("t="):
+        parts = dict(part.split("=", 1) for part in signature.split(",") if "=" in part)
+        if timestamp and timestamp != parts.get("t"):
+            return False
+        timestamp = parts.get("t", "")
+        signature = parts.get("v1", "")
     if not timestamp or not signature:
         return False
     expected = sign_payload(raw_body, timestamp)

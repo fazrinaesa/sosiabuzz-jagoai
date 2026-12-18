@@ -123,10 +123,24 @@ class RefreshToken(Base):
     creator_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("creators.id", ondelete="CASCADE"), index=True
     )
+    session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     token_hash: Mapped[str] = mapped_column(String(255), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    creator_id: Mapped[str] = mapped_column(String(36), ForeignKey("creators.id", ondelete="CASCADE"), index=True)
+    method: Mapped[str] = mapped_column(String(20))
+    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Donation(Base, TimestampMixin):
@@ -146,11 +160,14 @@ class Donation(Base, TimestampMixin):
     supporter_name: Mapped[str] = mapped_column(String(100))
     supporter_email: Mapped[str | None] = mapped_column(Text, nullable=True)
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    media_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    media_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
     is_anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
     hide_email: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
     payment_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
     payment_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    last_payment_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     review_reason: Mapped[str | None] = mapped_column(String(100), nullable=True)
     message_visible: Mapped[bool] = mapped_column(Boolean, default=True)
     reply_message: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -180,6 +197,7 @@ class LedgerEntry(Base):
     """Sumber kebenaran saldo. Append-only — tidak pernah di-update/dihapus."""
 
     __tablename__ = "ledger_entries"
+    __table_args__ = (UniqueConstraint("donation_id", "entry_type", name="uq_ledger_donation_type"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     creator_id: Mapped[str] = mapped_column(

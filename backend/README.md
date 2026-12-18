@@ -16,6 +16,39 @@ python -m uvicorn app.main:app --reload --port 8099
 Database default SQLite (`jagobuzz.db`), dibuat otomatis saat start. Untuk
 production ganti `DATABASE_URL` ke `postgresql+asyncpg://...`.
 
+## Penyimpanan file
+
+Gambar profil, sampul, barang, latar overlay, dan media pendukung dikirim melalui
+backend ke CDNKroombox bila `KROOMBOX_API_KEY` diatur. Backend menunggu aset
+siap lalu mengembalikan `assetId` dan URL pengiriman. Kunci hanya ada di
+environment backend; jangan memakai variabel `VITE_*` untuk kunci ini.
+
+Atur `KROOMBOX_API_KEY` di `backend/.env` untuk FastAPI atau `.env` root untuk
+backend Node. Tanpa kunci, mode development memakai penyimpanan lokal;
+mode production menolak unggahan dengan pesan konfigurasi yang jelas.
+
+SQLite tetap dipakai untuk pengembangan lokal. Untuk transaksi, ledger, akun,
+dan pengaturan kreator di production, gunakan PostgreSQL; simpan ID aset CDN,
+URL pengiriman, MIME, ukuran, dan pemilik sebagai metadata, bukan bytes file.
+
+## JagoAI Pay dan riwayat donasi
+
+Form pemberi donasi membuat tagihan melalui FastAPI `POST /api/v1/donations`.
+Baris donasi langsung disimpan di tabel `donations`, lalu event `charge.paid`
+yang sah memperbarui status dan mencatat kredit satu kali di `ledger_entries`.
+Halaman creator membaca riwayat dari tabel tersebut. `PAY_API_KEY` harus berisi
+kunci aplikasi `sosiabuzz-jagoai` dari konsol JagoAI Pay; email/password operator
+tidak digunakan oleh API. Tanpa kunci, pembuatan tagihan ditolak dengan 503,
+kecuali `PAY_MOCK_MODE=true` untuk uji lokal.
+
+Atur URL webhook aplikasi di konsol JagoAI Pay ke
+`https://<domain-publik>/api/v1/webhooks/jagoai-pay` dan atur
+`PAY_WEBHOOK_SECRET` sesuai rahasia webhook aplikasi. `localhost` tidak dapat
+menerima webhook dari layanan publik. Endpoint status donasi juga menanyakan
+gateway sebagai cadangan saat pemberi donasi membuka halaman hasil pembayaran.
+Angka penghasilan di menu Saldo berasal dari donasi terverifikasi; status
+transfer ke rekening tetap dikelola JagoAI Pay.
+
 ## Konfigurasi
 
 Semua lewat environment atau file `backend/.env`:
@@ -24,7 +57,8 @@ Semua lewat environment atau file `backend/.env`:
 |---|---|---|
 | `DATABASE_URL` | `sqlite+aiosqlite:///./jagobuzz.db` | Koneksi database |
 | `JWT_SECRET` | dev-secret | **Wajib diganti di production** |
-| `PAY_API_KEY` | kosong | Bila kosong, payment provider jatuh ke mode mock |
+| `PAY_API_KEY` | kosong | Kunci aplikasi JagoAI Pay untuk membuat tagihan nyata |
+| `PAY_MOCK_MODE` | `false` | `true` hanya untuk uji lokal tanpa pembayaran nyata |
 | `PAY_WEBHOOK_SECRET` | dev-webhook-secret | Kunci HMAC verifikasi webhook |
 | `SERVICE_FEE_RATE` | `0.05` | Biaya layanan platform |
 | `MIN_DONATION_AMOUNT` | `10000` | Batas minimum gateway |

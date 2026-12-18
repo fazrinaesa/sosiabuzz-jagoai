@@ -12,6 +12,8 @@ export const mapDonation = (d) => ({
   amount: d.amount,
   netAmount: d.net_amount,
   message: d.message,
+  mediaUrl: d.media_url,
+  mediaType: d.media_type,
   status: d.status,
   isAnonymous: d.is_anonymous,
   messageVisible: d.message_visible !== false,

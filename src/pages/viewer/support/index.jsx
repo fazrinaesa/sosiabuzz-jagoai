@@ -93,7 +93,26 @@ export default function SupportPage() {
         payload.mediaUrl = data.url
         payload.mediaType = data.mime
       }
-      const charge = await createCharge(payload)
+      // Satu sumber riwayat: tagihan dan donasi dibuat bersama di FastAPI.
+      // Jalur Node tetap dipakai hanya saat API kreator belum dikonfigurasi.
+      const charge = apiEnabled
+        ? await api.createDonation({
+            handle: creatorHandle,
+            amount: form.amount,
+            supporter_name: form.name.trim(),
+            supporter_email: form.email.trim(),
+            message: finalMessage,
+            is_anonymous: form.anonymous,
+            hide_email: form.hideEmail,
+            media_url: payload.mediaUrl || null,
+            media_type: payload.mediaType || null,
+          }, orderId).then(({ data }) => ({
+            payId: data.pay_id,
+            donationId: data.donation_id,
+            checkoutUrl: data.checkout_url,
+            demo: data.pay_id?.startsWith('pym_mock_'),
+          }))
+        : await createCharge(payload)
 
       // Ringkasan untuk halaman hasil.
       sessionStorage.setItem(
@@ -101,6 +120,7 @@ export default function SupportPage() {
         JSON.stringify({
           orderId,
           payId: charge.payId,
+          donationId: charge.donationId,
           amount: form.amount,
           name: displayName,
           message: finalMessage,
@@ -121,7 +141,7 @@ export default function SupportPage() {
 
       // QRIS mati → jangan biarkan penonton buntu. Buat tagihan transfer
       // manual dengan orderId yang sama (backend idempoten).
-      if (err instanceof PaymentError && err.fallback) {
+      if (!apiEnabled && err instanceof PaymentError && err.fallback) {
         try {
           const manual = await createManualCharge(payload)
           setManualCharge(manual)

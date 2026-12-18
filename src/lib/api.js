@@ -10,6 +10,7 @@
  */
 
 const BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8099/api/v1').replace(/\/$/, '')
+const UPLOAD_BASE = (import.meta.env.VITE_UPLOAD_URL || (import.meta.env.DEV ? import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000' : '')).replace(/\/$/, '')
 
 const ACCESS_KEY = 'jagobuzz:access'
 const REFRESH_KEY = 'jagobuzz:refresh'
@@ -117,11 +118,11 @@ async function request(path, { method = 'GET', body, auth = true, retry = true, 
  * Unggah file multipart (gambar). Tidak memakai `request` karena body-nya
  * FormData — jangan set Content-Type, biarkan browser menambahkan boundary.
  */
-async function upload(path, formData, { retry = true } = {}) {
+async function upload(path, formData, { retry = true, base = BASE } = {}) {
   const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
   let res
   try {
-    res = await fetch(`${BASE}${path}`, { method: 'POST', headers, body: formData })
+    res = await fetch(`${base}${path}`, { method: 'POST', headers, body: formData })
   } catch {
     throw new ApiError('NETWORK_ERROR', 'Backend unggahan tidak dapat dihubungi', 0)
   }
@@ -133,7 +134,7 @@ async function upload(path, formData, { retry = true } = {}) {
       tokens.clear()
       throw new ApiError('UNAUTHORIZED', 'Sesi berakhir, silakan masuk lagi', 401)
     }
-    return upload(path, formData, { retry: false })
+    return upload(path, formData, { retry: false, base })
   }
 
   const text = await res.text()
@@ -181,6 +182,7 @@ export const api = {
     }
   },
   verifyEmail: () => request('/auth/verify-email', { method: 'POST' }),
+  sessions: () => request('/auth/sessions'),
 
   // --- Google OAuth
   googleConfig: () => request('/auth/google/config', { auth: false }),
@@ -256,12 +258,16 @@ export const api = {
     const fd = new FormData()
     fd.append('file', file)
     fd.append('kind', kind)
-    return upload('/uploads/image', fd)
+    return UPLOAD_BASE
+      ? upload('/api/v1/uploads/image', fd, { base: UPLOAD_BASE })
+      : upload('/uploads/image', fd)
   },
   uploadMedia: (file) => {
     const fd = new FormData()
     fd.append('file', file)
-    return upload('/uploads/media', fd)
+    return UPLOAD_BASE
+      ? upload('/api/v1/uploads/media', fd, { base: UPLOAD_BASE })
+      : upload('/uploads/media', fd)
   },
   handleAvailable: (handle) => request(`/creators/handle-available/${encodeURIComponent(handle)}`),
   publicOverlaySettings: (handle) => request(`/public/${encodeURIComponent(handle)}/overlay-settings`, { auth: false }),

@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { useStore } from '../store/StoreContext'
 import { OVERLAY_THEMES } from '../lib/mockData'
 import { api } from '../lib/api'
-import { rupiah, initials, maskBannedWords } from '../lib/format'
+import { rupiah, maskBannedWords } from '../lib/format'
 
 const CHANNEL_NAME = 'sosiabuzz-jagoai'
 const ANIMATIONS = { slide: 'alert-slide', shake: 'alert-shake', pop: 'alert-pop', fade: 'alert-fade' }
@@ -55,14 +55,6 @@ export function AlertCard({ donation, theme, progress = 0, bannedWords = [], set
       }}
     >
       <div className="flex w-full items-center gap-4">
-      {/* Avatar */}
-      <div
-        className="grid h-14 w-14 shrink-0 place-items-center rounded-xl text-lg font-extrabold text-white"
-        style={{ background: `linear-gradient(135deg, ${theme.accent}, ${theme.accent}99)` }}
-      >
-        {initials(name)}
-      </div>
-
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="truncate text-[17px] font-extrabold text-white drop-shadow">

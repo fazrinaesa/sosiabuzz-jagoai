@@ -64,6 +64,7 @@ async def health():
     return {
         "status": "ok",
         "checks": {"database": "ok", "payment_provider": "ok"},
+        "storage": "CDN" if settings.kroombox_api_key else "LOCAL",
         "version": "1.0.0",
     }
 

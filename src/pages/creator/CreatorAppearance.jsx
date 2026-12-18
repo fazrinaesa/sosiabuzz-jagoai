@@ -19,7 +19,6 @@ import {
   Users,
   Camera,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext'
 import PagePreview from '../../components/PagePreview'
 import ImageUpload from '../../components/ImageUpload'
@@ -134,6 +133,7 @@ export default function CreatorAppearance() {
   const [goalDraft, setGoalDraft] = useState({ title: '', target: 0, description: '' })
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [publicPreviewOpen, setPublicPreviewOpen] = useState(false)
   const stageRef = useRef(null)
   const [scale, setScale] = useState(1)
 
@@ -185,7 +185,10 @@ export default function CreatorAppearance() {
     let active = true
     const timer = setTimeout(() => api.handleAvailable(handle)
       .then(({ data }) => { if (active) setHandleCheck({ handle, message: data.available ? 'Username tersedia' : 'Username sudah dipakai' }) })
-      .catch((err) => { if (active) setHandleCheck({ handle, message: err.message || 'Gagal memeriksa username' }) }), 350)
+      .catch((err) => { if (active) setHandleCheck({
+        handle,
+        message: err.status === 404 ? 'Backend username belum aktif. Jalankan ulang FastAPI.' : err.message || 'Gagal memeriksa username',
+      }) }), 350)
     return () => { active = false; clearTimeout(timer) }
   }, [profile.handle, creator.handle, uploadEnabled])
 
@@ -205,6 +208,13 @@ export default function CreatorAppearance() {
   }, [device])
 
   const active = DEVICES.find((d) => d.id === device) ?? DEVICES[0]
+  const openPublicPreview = () => setPublicPreviewOpen(true)
+  useEffect(() => {
+    if (!publicPreviewOpen) return
+    const onEscape = (event) => { if (event.key === 'Escape') setPublicPreviewOpen(false) }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [publicPreviewOpen])
   const toggle = (id) => setOpen((v) => (v === id ? null : id))
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }))
 
@@ -264,9 +274,9 @@ export default function CreatorAppearance() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link to={`/${creator.handle}/tribe`} target="_blank" className="btn-ghost btn-xs">
+          <button type="button" onClick={openPublicPreview} className="btn-ghost btn-xs">
             <ExternalLink className="h-3.5 w-3.5" /> Lihat halaman
-          </Link>
+          </button>
           <button onClick={save} disabled={saving} className="btn-primary btn-xs">
             {saved ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
             {saved ? 'Tersimpan' : saving ? 'Menyimpan…' : 'Simpan'}
@@ -722,7 +732,20 @@ export default function CreatorAppearance() {
               </div>
             </div>
 
-            <div className="flex min-w-0 justify-center overflow-hidden bg-slate-100/70 p-2 sm:p-6">
+            <div
+              role="link"
+              tabIndex={0}
+              aria-label="Buka halaman publik sebagai pemberi donasi"
+              title="Klik untuk membuka tampilan pemberi donasi"
+              onClick={openPublicPreview}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  openPublicPreview()
+                }
+              }}
+              className="group flex min-w-0 cursor-pointer justify-center overflow-hidden bg-slate-100/70 p-2 outline-none transition hover:bg-jago-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jago-500 sm:p-6"
+            >
               <div ref={stageRef} className="flex min-w-0 w-full max-w-full justify-center overflow-hidden">
                 <div
                   style={{ width: active.width, zoom: scale }}
@@ -758,7 +781,7 @@ export default function CreatorAppearance() {
                 )}
                 {active.label} · {active.width}px
               </span>
-              <span>Inilah yang dilihat pemberi donasi</span>
+              <span>Klik preview untuk melihat sebagai pemberi donasi</span>
             </div>
           </div>
 
@@ -769,6 +792,20 @@ export default function CreatorAppearance() {
           </p>
         </div>
       </div>
+      {publicPreviewOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2 sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setPublicPreviewOpen(false) }}>
+          <div role="dialog" aria-modal="true" aria-label="Preview halaman publik sebagai pemberi donasi" className="flex h-full max-h-[900px] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+              <div>
+                <p className="text-sm font-bold text-slate-900">Halaman pemberi donasi</p>
+                <p className="text-xs text-slate-500">Menampilkan pengaturan yang sudah disimpan</p>
+              </div>
+              <button type="button" onClick={() => setPublicPreviewOpen(false)} className="btn-ghost btn-xs" aria-label="Tutup preview">Tutup</button>
+            </div>
+            <iframe title="Halaman publik pemberi donasi" src={`/${encodeURIComponent(creator.handle)}/tribe`} className="min-h-0 w-full flex-1 border-0" />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
